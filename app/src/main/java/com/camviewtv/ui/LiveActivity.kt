@@ -23,7 +23,6 @@ import com.camviewtv.layout.LayoutCatalog
 import com.camviewtv.layout.Paging
 import com.camviewtv.layout.ScreenLayout
 import com.camviewtv.model.Camera
-import com.camviewtv.model.activeGroupIds
 import com.camviewtv.model.camerasForLiveView
 import com.camviewtv.player.CameraPlayer
 import com.camviewtv.player.QualityMode
@@ -65,7 +64,7 @@ class LiveActivity : ComponentActivity() {
 
     private val handler = Handler(Looper.getMainLooper())
 
-    /** The cameras in the live view: the chosen groups, minus cameras removed from it. */
+    /** The cameras in the live view: those shown, of the groups shown, in group order. */
     private var cameras: List<Camera> = emptyList()
     private var layout: ScreenLayout = LayoutCatalog.DEFAULT
     private var page = 0
@@ -170,7 +169,7 @@ class LiveActivity : ComponentActivity() {
 
     private fun pageCount() = Paging.pageCount(cameras.size, layout.size)
 
-    private fun liveViewCameras() = camerasForLiveView(repository.cameras(), repository.groups(), settings.liveGroupIds)
+    private fun liveViewCameras() = camerasForLiveView(repository.cameras(), repository.groups())
 
     /** Re-reads which cameras the live view shows, after a change of groups or hidden cameras. */
     private fun reloadCameras(focusSlot: Int = 0) {
@@ -249,8 +248,10 @@ class LiveActivity : ComponentActivity() {
         if (repository.cameras().isEmpty()) {
             emptyTitle.setText(R.string.empty_title)
             emptyBody.setText(R.string.empty_body)
-            emptyPrimary.setText(R.string.add_camera)
-            emptyPrimary.setOnClickListener { startActivity(Intent(this, CameraEditActivity::class.java)) }
+            emptyPrimary.setText(R.string.add_group)
+            emptyPrimary.setOnClickListener {
+                startActivity(Intent(this, CamerasActivity::class.java).putExtra(CamerasActivity.EXTRA_ADD_GROUP, true))
+            }
             emptySecondary.setText(R.string.menu_settings)
             emptySecondary.setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
         } else {
@@ -293,11 +294,12 @@ class LiveActivity : ComponentActivity() {
 
     private fun updateMenuLabels() {
         val groups = repository.groups()
-        val active = activeGroupIds(groups, settings.liveGroupIds)
+        val shown = groups.filter { !it.hiddenFromLive }
         val viewLabel = when {
-            active.isEmpty() -> getString(R.string.view_all_cameras)
-            active.size <= 2 -> groups.filter { it.id in active }.joinToString(", ") { it.name }
-            else -> resources.getQuantityString(R.plurals.view_group_count, active.size, active.size)
+            shown.size == groups.size -> getString(R.string.view_all_cameras)
+            shown.isEmpty() -> getString(R.string.view_no_groups_shown)
+            shown.size <= 2 -> shown.joinToString(", ") { it.name }
+            else -> resources.getQuantityString(R.plurals.view_group_count, shown.size, shown.size)
         }
         menuView.text = getString(R.string.menu_view, viewLabel)
         menuLayout.text = getString(R.string.menu_layout, layout.label)
@@ -457,7 +459,7 @@ class LiveActivity : ComponentActivity() {
         handler.postDelayed(hideMenu, MENU_TIMEOUT_MS)
     }
 
-    /** Lets the viewer tick the groups to show; none ticked shows every camera. */
+    /** Lets the viewer tick the groups to show: the same choice as the group tick boxes in Cameras. */
     private fun chooseView() {
         handler.removeCallbacks(hideMenu)
         val groups = repository.groups()
@@ -469,8 +471,7 @@ class LiveActivity : ComponentActivity() {
                 .setPositiveButton(R.string.view_open_cameras) { _, _ -> startActivity(Intent(this, CamerasActivity::class.java)) }
                 .setNegativeButton(R.string.cancel, null)
         } else {
-            val active = activeGroupIds(groups, settings.liveGroupIds)
-            val checked = BooleanArray(groups.size) { groups[it].id in active }
+            val checked = BooleanArray(groups.size) { !groups[it].hiddenFromLive }
             builder.setTitle(R.string.view_choose_groups)
                 .setMultiChoiceItems(groups.map { it.name }.toTypedArray(), checked) { _, which, isChecked -> checked[which] = isChecked }
                 .setPositiveButton(R.string.view_show) { _, _ ->
@@ -484,8 +485,11 @@ class LiveActivity : ComponentActivity() {
         builder.show()
     }
 
-    private fun applyView(groupIds: Set<String>) {
-        settings.liveGroupIds = groupIds
+    private fun applyView(shownGroupIds: Set<String>) {
+        repository.groups().forEach { group ->
+            val hidden = group.id !in shownGroupIds
+            if (group.hiddenFromLive != hidden) repository.setGroupHidden(group.id, hidden)
+        }
         page = 0
         setMenuVisible(false)
         reloadCameras()
@@ -509,9 +513,9 @@ class LiveActivity : ComponentActivity() {
             .show()
     }
 
-    /** From an empty view: clear the group choice and, if that is not enough, bring back hidden cameras. */
+    /** From an empty view: show every group and, if that is not enough, bring back hidden cameras. */
     private fun showAllCameras() {
-        settings.liveGroupIds = emptySet()
+        repository.groups().filter { it.hiddenFromLive }.forEach { repository.setGroupHidden(it.id, false) }
         if (liveViewCameras().isEmpty()) {
             repository.cameras().filter { it.hiddenFromLive }.forEach { repository.setHiddenFromLive(it.id, false) }
         }
@@ -634,7 +638,12 @@ class LiveActivity : ComponentActivity() {
             render(focusSlot = fromSlot)
             return
         }
-        repository.swap(cameras[movingIndex].id, cameras[target].id)
+        if (!repository.swap(cameras[movingIndex].id, cameras[target].id)) {
+            // The live view follows the group order, so a camera stays among the cameras of its group.
+            render(focusSlot = fromSlot)
+            showHint(getString(R.string.hint_move_within_group, cameras[movingIndex].name))
+            return
+        }
         cameras = liveViewCameras()
         movingIndex = target
         page = newPage

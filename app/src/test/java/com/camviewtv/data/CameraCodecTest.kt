@@ -7,6 +7,7 @@ import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -71,15 +72,16 @@ class CameraCodecTest {
     @Test
     fun groupsAndMembershipRoundTrip() {
         val yard = CameraGroup(name = "Yard")
-        val office = CameraGroup(name = "Office")
+        val office = CameraGroup(name = "Office", hiddenFromLive = true)
         val grouped = listOf(
-            cameras[0].copy(groupIds = setOf(yard.id, office.id)),
-            cameras[1].copy(hiddenFromLive = true),
+            cameras[0].copy(groupId = office.id),
+            cameras[1].copy(groupId = yard.id, hiddenFromLive = true),
             cameras[2],
         )
         val decoded = CameraCodec.decode(CameraCodec.encode(grouped, listOf(yard, office), box), box)
         assertEquals(listOf(yard, office), decoded.groups)
         assertEquals(grouped, decoded.cameras)
+        assertFalse(decoded.isOlderVersion)
     }
 
     @Test
@@ -87,13 +89,24 @@ class CameraCodecTest {
         val json = """{"version":1,"cameras":[{"id":"a","name":"A","brand":"reolink","host":"h"}]}"""
         val decoded = CameraCodec.decode(json, box)
         assertTrue(decoded.groups.isEmpty())
-        assertTrue(decoded.cameras.single().groupIds.isEmpty())
+        assertNull(decoded.cameras.single().groupId)
         assertFalse(decoded.cameras.single().hiddenFromLive)
+        assertTrue(decoded.isOlderVersion)
     }
 
     @Test
-    fun membershipOfUnknownGroupsIsDropped() {
-        val json = """{"groups":[{"id":"g1","name":"Yard"}],"cameras":[{"id":"a","name":"A","groups":["g1","gone"]}]}"""
-        assertEquals(setOf("g1"), CameraCodec.decode(json, box).cameras.single().groupIds)
+    fun versionOneCameraJoinsItsFirstGroupThatStillExists() {
+        val json = """{"version":1,"groups":[{"id":"g1","name":"Yard"},{"id":"g2","name":"Office"}],
+            "cameras":[{"id":"a","name":"A","groups":["gone","g2","g1"]},{"id":"b","name":"B","groups":["gone"]}]}"""
+        val decoded = CameraCodec.decode(json, box).cameras
+        assertEquals("g2", decoded[0].groupId)
+        assertNull(decoded[1].groupId)
+        assertFalse(CameraCodec.decode(json, box).groups.any { it.hiddenFromLive })
+    }
+
+    @Test
+    fun cameraOfAnUnknownGroupIsInNoGroup() {
+        val json = """{"version":2,"groups":[{"id":"g1","name":"Yard"}],"cameras":[{"id":"a","name":"A","group":"gone"}]}"""
+        assertNull(CameraCodec.decode(json, box).cameras.single().groupId)
     }
 }

@@ -21,8 +21,8 @@ data class Camera(
     val channel: Int = 1,
     val customMainUrl: String = "",
     val customSubUrl: String = "",
-    /** Ids of the [CameraGroup]s this camera belongs to. */
-    val groupIds: Set<String> = emptySet(),
+    /** Id of the [CameraGroup] this camera belongs to, or null when it is in no group. */
+    val groupId: String? = null,
     /** Left out of the live view (still saved, and shown again on request). */
     val hiddenFromLive: Boolean = false,
 ) {

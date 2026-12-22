@@ -6,7 +6,9 @@ import android.os.Bundle
 import android.text.Editable
 import android.text.InputType
 import android.text.TextWatcher
+import android.text.method.DigitsKeyListener
 import android.view.View
+import android.view.inputmethod.InputMethodManager
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.FrameLayout
@@ -16,12 +18,17 @@ import com.camviewtv.data.AppSettings
 import com.camviewtv.data.CameraRepository
 import com.camviewtv.model.Brand
 import com.camviewtv.model.Camera
+import com.camviewtv.model.CameraGroup
+import com.camviewtv.model.HostAddress
 import com.camviewtv.model.RtspUrl
 import com.camviewtv.model.StreamKind
 import com.camviewtv.player.CameraPlayer
 import java.util.Locale
 
-/** Adds or edits one camera, with a live preview to check the address and password before saving. */
+/**
+ * Adds or edits one camera, with a live preview to check the address and password before saving.
+ * A new camera is added to the group given by [EXTRA_GROUP_ID] and named after it.
+ */
 class CameraEditActivity : Activity() {
 
     private lateinit var repository: CameraRepository
@@ -32,6 +39,7 @@ class CameraEditActivity : Activity() {
     private lateinit var brandHelp: TextView
     private lateinit var presetFields: View
     private lateinit var host: EditText
+    private lateinit var hostIsName: CheckBox
     private lateinit var port: EditText
     private lateinit var channel: EditText
     private lateinit var username: EditText
@@ -45,6 +53,9 @@ class CameraEditActivity : Activity() {
     private lateinit var previewHint: View
 
     private var existing: Camera? = null
+
+    /** The group a new camera is added to (an edited camera keeps its own). */
+    private var newCameraGroup: CameraGroup? = null
     private var brand: Brand = Brand.REOLINK
     private var previewTile: TileView? = null
     private var previewPlayer: CameraPlayer? = null
@@ -60,6 +71,7 @@ class CameraEditActivity : Activity() {
         brandHelp = findViewById(R.id.brand_help)
         presetFields = findViewById(R.id.preset_fields)
         host = findViewById(R.id.host)
+        hostIsName = findViewById(R.id.host_is_name)
         port = findViewById(R.id.port)
         channel = findViewById(R.id.channel)
         username = findViewById(R.id.username)
@@ -73,11 +85,21 @@ class CameraEditActivity : Activity() {
         previewHint = findViewById(R.id.preview_hint)
 
         existing = intent.getStringExtra(EXTRA_CAMERA_ID)?.let(repository::find)
-        findViewById<TextView>(R.id.title).setText(if (existing == null) R.string.edit_title_new else R.string.edit_title_existing)
+        if (existing == null) newCameraGroup = repository.findGroup(intent.getStringExtra(EXTRA_GROUP_ID))
+        val title = findViewById<TextView>(R.id.title)
+        when {
+            existing != null -> title.setText(R.string.edit_title_existing)
+            newCameraGroup != null -> title.text = getString(R.string.edit_title_new_in_group, newCameraGroup?.name)
+            else -> title.setText(R.string.edit_title_new)
+        }
         findViewById<View>(R.id.delete).visibility = if (existing == null) View.GONE else View.VISIBLE
 
         if (savedInstanceState == null) fill(existing) else brand = Brand.fromId(savedInstanceState.getString(STATE_BRAND))
         applyBrand()
+
+        // Set before the saved state is restored, so a restored tick switches the keyboard too.
+        hostIsName.setOnCheckedChangeListener { _, isName -> applyHostKeyboard(isName) }
+        applyHostKeyboard(hostIsName.isChecked)
 
         brandButton.setOnClickListener { chooseBrand() }
         findViewById<CheckBox>(R.id.show_password).setOnCheckedChangeListener { _, checked ->
@@ -118,6 +140,8 @@ class CameraEditActivity : Activity() {
 
     private fun fill(camera: Camera?) {
         if (camera == null) {
+            name.setText(defaultName())
+            name.setSelection(name.text.length)
             port.setText(asciiNumber(RtspUrl.DEFAULT_PORT))
             channel.setText(asciiNumber(1))
             username.setText(DEFAULT_USERNAME)
@@ -126,6 +150,7 @@ class CameraEditActivity : Activity() {
         brand = camera.brand
         name.setText(camera.name)
         host.setText(camera.host)
+        hostIsName.isChecked = HostAddress.needsLetters(camera.host)
         port.setText(asciiNumber(camera.port))
         channel.setText(asciiNumber(camera.channel))
         username.setText(camera.username)
@@ -163,6 +188,24 @@ class CameraEditActivity : Activity() {
         subUrlLabel.setText(if (custom) R.string.field_sub_url else R.string.field_sub_url_override)
     }
 
+    /**
+     * The address field takes an IP address on the number pad (digits and dots only), or a host name
+     * on the letter keyboard when the host name box is ticked.
+     */
+    private fun applyHostKeyboard(isName: Boolean) {
+        // Changing the input type in code switches a text field to a monospace font; keep the form's own.
+        val typeface = host.typeface
+        if (isName) {
+            host.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+        } else {
+            host.keyListener = DigitsKeyListener.getInstance(IP_ADDRESS_CHARACTERS)
+            host.setRawInputType(InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL)
+        }
+        host.typeface = typeface
+        // An open keyboard only changes layout when the input restarts.
+        if (host.hasFocus()) getSystemService(InputMethodManager::class.java)?.restartInput(host)
+    }
+
     /** Moves credentials typed inside a URL into the username/password fields. */
     private fun extractCredentials(field: EditText) {
         val parsed = RtspUrl.parse(field.text.toString())
@@ -194,6 +237,7 @@ class CameraEditActivity : Activity() {
                 if (mainText.isEmpty() && subText.isEmpty()) error(mainUrl, R.string.error_need_url)
             } else {
                 if (hostText.isEmpty() && mainText.isEmpty()) error(host, R.string.error_required)
+                if (hostText.isNotEmpty() && !hostIsName.isChecked && !HostAddress.isIpv4(hostText)) error(host, R.string.error_ip)
                 if (portValue == null || portValue !in 1..65535) error(port, R.string.error_port)
                 if (channelValue == null || channelValue !in Camera.MIN_CHANNEL..Camera.MAX_CHANNEL) error(channel, R.string.error_channel)
             }
@@ -205,10 +249,9 @@ class CameraEditActivity : Activity() {
             }
         }
 
-        val defaultName = getString(R.string.default_camera_name, (existing?.let { repository.cameras().indexOf(it) } ?: repository.cameras().size) + 1)
-        val base = existing ?: Camera(name = "", brand = brand)
+        val base = existing ?: Camera(name = "", brand = brand, groupId = newCameraGroup?.id)
         return base.copy(
-            name = name.text.toString().trim().ifEmpty { defaultName },
+            name = name.text.toString().trim().ifEmpty { existing?.name ?: defaultName() },
             brand = brand,
             host = if (custom) "" else hostText,
             port = portValue?.takeIf { it in 1..65535 } ?: RtspUrl.DEFAULT_PORT,
@@ -288,12 +331,21 @@ class CameraEditActivity : Activity() {
             .show()
     }
 
+    /** The automatic name of a new camera: "Administration 3" in a group, "Camera 3" outside one. */
+    private fun defaultName(): String =
+        repository.nextCameraName(newCameraGroup?.id) { getString(R.string.default_camera_name, it) }
+
     /** Ports and channels are technical values: always ASCII digits, whatever the TV's language. */
     private fun asciiNumber(value: Int) = String.format(Locale.ROOT, "%d", value)
 
     companion object {
         const val EXTRA_CAMERA_ID = "camera_id"
+
+        /** For a new camera: the id of the group to add it to. */
+        const val EXTRA_GROUP_ID = "group_id"
         private const val STATE_BRAND = "brand"
+
+        private const val IP_ADDRESS_CHARACTERS = "0123456789."
 
         /** The factory account name on Reolink, Dahua and Hikvision devices. */
         private const val DEFAULT_USERNAME = "admin"

@@ -9,37 +9,37 @@ class LiveViewSelectionTest {
     private val office = CameraGroup(id = "office", name = "Office")
     private val groups = listOf(yard, office)
 
-    private val gate = camera("Gate", yard.id)
     private val desk = camera("Desk", office.id)
-    private val door = camera("Door", yard.id, office.id)
-    private val loose = camera("Loose")
-    private val all = listOf(gate, desk, door, loose)
+    private val loose = camera("Loose", null)
+    private val gate = camera("Gate", yard.id)
+    private val door = camera("Door", yard.id)
+    private val stale = camera("Stale", "deleted")
 
     @Test
-    fun noSelectionShowsEveryCameraInOrder() {
-        assertEquals(all, camerasForLiveView(all, groups, emptySet()))
+    fun camerasAreOrderedGroupByGroupThenUngrouped() {
+        val saved = listOf(desk, loose, gate, stale, door)
+        assertEquals(listOf(gate, door, desk, loose, stale), orderByGroup(saved, groups))
+        assertEquals(listOf(desk, gate, door, loose, stale), orderByGroup(saved, listOf(office, yard)))
     }
 
     @Test
-    fun selectedGroupsShowTheirCamerasInChannelOrder() {
-        assertEquals(listOf(gate, door), camerasForLiveView(all, groups, setOf(yard.id)))
-        assertEquals(listOf(gate, desk, door), camerasForLiveView(all, groups, setOf(office.id, yard.id)))
+    fun everyCameraIsShownByDefault() {
+        assertEquals(listOf(gate, door, desk, loose), camerasForLiveView(listOf(desk, loose, gate, door), groups))
     }
 
     @Test
-    fun hiddenCamerasAreLeftOutEverywhere() {
+    fun hiddenGroupHidesAllItsCameras() {
+        val hiddenYard = yard.copy(hiddenFromLive = true)
+        assertEquals(listOf(desk, loose), camerasForLiveView(listOf(gate, desk, door, loose), listOf(hiddenYard, office)))
+    }
+
+    @Test
+    fun hiddenCameraIsLeftOutOfItsShownGroup() {
         val hiddenGate = gate.copy(hiddenFromLive = true)
-        val cameras = listOf(hiddenGate, desk, door, loose)
-        assertEquals(listOf(desk, door, loose), camerasForLiveView(cameras, groups, emptySet()))
-        assertEquals(listOf(door), camerasForLiveView(cameras, groups, setOf(yard.id)))
+        val hiddenLoose = loose.copy(hiddenFromLive = true)
+        assertEquals(listOf(door, desk), camerasForLiveView(listOf(hiddenGate, door, desk, hiddenLoose), groups))
     }
 
-    @Test
-    fun deletedGroupsInTheSelectionAreIgnored() {
-        assertEquals(all, camerasForLiveView(all, groups, setOf("deleted")))
-        assertEquals(setOf(office.id), activeGroupIds(groups, setOf("deleted", office.id)))
-    }
-
-    private fun camera(name: String, vararg groupIds: String) =
-        Camera(id = name, name = name, brand = Brand.REOLINK, host = "h", groupIds = groupIds.toSet())
+    private fun camera(name: String, groupId: String?) =
+        Camera(id = name, name = name, brand = Brand.REOLINK, host = "h", groupId = groupId)
 }

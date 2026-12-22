@@ -21,19 +21,11 @@
             android:text="@string/cameras_title" />
 
         <TextView
-            android:id="@+id/groups"
+            android:id="@+id/add_group"
             style="@style/TvButton"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginEnd="12dp"
-            android:text="@string/groups_button" />
-
-        <TextView
-            android:id="@+id/add"
-            style="@style/TvButton"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/add_camera" />
+            android:text="@string/add_group" />
     </LinearLayout>
 
     <TextView

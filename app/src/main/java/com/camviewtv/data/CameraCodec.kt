@@ -16,15 +16,18 @@ interface SecretBox {
 }
 
 /**
- * Serializes the camera list and the camera groups to JSON. The list order is the channel order
- * shown in the live view. Files written before groups existed simply have none.
+ * Serializes the camera list and the camera groups to JSON. The list order is the order inside each
+ * group. Files written before groups existed simply have none.
+ *
+ * Version 1 let a camera be in several groups (`groups`); it is read as being in the first of them
+ * that still exists. Version 2 stores one `group`.
  *
  * Passwords are stored encrypted (`passwordEnc`). A plain `password` field is also accepted on
  * load, so a hand-written camera file can be imported; the repository re-saves it encrypted.
  */
 object CameraCodec {
 
-    const val VERSION = 1
+    const val VERSION = 2
 
     class DecodeResult(
         val cameras: List<Camera>,
@@ -32,6 +35,8 @@ object CameraCodec {
         val undecryptablePasswords: Int,
         /** True when some passwords were stored in plain text and should be re-saved encrypted. */
         val hasPlainTextPasswords: Boolean,
+        /** True when the file was written by an older version and should be re-saved in this one. */
+        val isOlderVersion: Boolean,
     )
 
     fun encode(cameras: List<Camera>, groups: List<CameraGroup>, secrets: SecretBox): String {
@@ -47,13 +52,15 @@ object CameraCodec {
                 .put("channel", camera.channel)
                 .put("customMainUrl", camera.customMainUrl)
                 .put("customSubUrl", camera.customSubUrl)
-                .put("groups", JSONArray(camera.groupIds.sorted()))
                 .put("hiddenFromLive", camera.hiddenFromLive)
+            camera.groupId?.let { obj.put("group", it) }
             if (camera.password.isNotEmpty()) obj.put("passwordEnc", secrets.encrypt(camera.password))
             array.put(obj)
         }
         val groupArray = JSONArray()
-        for (group in groups) groupArray.put(JSONObject().put("id", group.id).put("name", group.name))
+        for (group in groups) {
+            groupArray.put(JSONObject().put("id", group.id).put("name", group.name).put("hiddenFromLive", group.hiddenFromLive))
+        }
         return JSONObject().put("version", VERSION).put("groups", groupArray).put("cameras", array).toString(2)
     }
 
@@ -89,11 +96,11 @@ object CameraCodec {
                 channel = obj.optInt("channel", 1).coerceIn(Camera.MIN_CHANNEL, Camera.MAX_CHANNEL),
                 customMainUrl = obj.optString("customMainUrl", ""),
                 customSubUrl = obj.optString("customSubUrl", ""),
-                groupIds = stringSet(obj.optJSONArray("groups")).filterTo(LinkedHashSet()) { it in groupIds },
+                groupId = decodeGroupId(obj, groupIds),
                 hiddenFromLive = obj.optBoolean("hiddenFromLive", false),
             )
         }
-        return DecodeResult(cameras, groups, undecryptable, plainText)
+        return DecodeResult(cameras, groups, undecryptable, plainText, root.optInt("version", 1) < VERSION)
     }
 
     private fun decodeGroups(array: JSONArray?): List<CameraGroup> {
@@ -104,13 +111,20 @@ object CameraCodec {
             val obj = array.optJSONObject(i) ?: continue
             val id = obj.optString("id", "")
             if (id.isEmpty() || !seenIds.add(id)) continue
-            groups += CameraGroup(id = id, name = obj.optString("name", "").ifBlank { "Group ${groups.size + 1}" })
+            groups += CameraGroup(
+                id = id,
+                name = obj.optString("name", "").trim().ifBlank { "Group ${groups.size + 1}" },
+                hiddenFromLive = obj.optBoolean("hiddenFromLive", false),
+            )
         }
         return groups
     }
 
-    private fun stringSet(array: JSONArray?): Set<String> {
-        if (array == null) return emptySet()
-        return (0 until array.length()).mapNotNullTo(LinkedHashSet()) { array.optString(it).takeIf(String::isNotEmpty) }
+    /** The camera's group if it still exists; for version 1 files, the first existing one of its groups. */
+    private fun decodeGroupId(obj: JSONObject, knownGroupIds: Set<String>): String? {
+        val single = obj.optString("group", "")
+        if (single.isNotEmpty()) return single.takeIf { it in knownGroupIds }
+        val legacy = obj.optJSONArray("groups") ?: return null
+        return (0 until legacy.length()).map { legacy.optString(it) }.firstOrNull { it in knownGroupIds }
     }
 }

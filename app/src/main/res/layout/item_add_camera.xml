@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The last row of a group: adds a camera to it. -->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    style="@style/TvButton"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:layout_marginStart="@dimen/camera_row_indent"
+    android:layout_marginBottom="8dp"
+    android:textColor="@color/row_text_secondary" />

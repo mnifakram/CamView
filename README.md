@@ -7,8 +7,9 @@ It plays RTSP streams from Reolink, Dahua, Hikvision and other cameras or NVRs i
 
 - Layouts: 1, 1×2, 1+2, 2+1 (two big, one small), 2×2, 1+5, 1+7, 2×4, 3×3, 2+8, 1+12 and 4×4.
 - More cameras than the layout holds are split into pages.
+- Cameras are organized in groups (for example "Administration"), and new cameras are named after their group: Administration 1, Administration 2…
+- A tick box on each group and each camera shows or hides it in the live view.
 - Camera order is saved and can be changed from the remote.
-- Camera groups (for example "Warehouse" or "Outside") choose which cameras the live view shows.
 - Three picture quality modes (see below).
 - The camera list and all settings are saved on the TV and survive restarts.
 - Passwords are encrypted with the Android Keystore and are excluded from backups.
@@ -49,7 +50,9 @@ Alternatively, copy the APK to a USB stick and install it with a file manager th
 
 ## Adding cameras
 
-Open the menu (Menu key, or Back once), choose Cameras, then Add camera.
+Open the menu (Menu key, or Back once) and choose Cameras.
+Choose Add group and name the group, such as Administration; the form for its first camera opens straight away.
+To add more, choose "+ Add camera to Administration" under the group.
 
 - **Reolink:** RTSP is off by default on many models.
   Turn it on first in the Reolink app or web UI, in the network or port settings (RTSP, port 554).
@@ -61,6 +64,15 @@ Open the menu (Menu key, or Back once), choose Cameras, then Add camera.
   Dahua locks an account after five wrong passwords, so check the password before saving.
 - **Hikvision:** the app uses `/Streaming/Channels/101` (main) and `102` (sub), adjusted for the channel.
 - **Custom:** type the full RTSP URL of the main stream and, if the camera has one, the sub stream.
+
+The address field opens the remote's number pad, for an IP address such as 192.168.1.64.
+For a host name with letters, such as a DDNS address, tick "The address is a host name" under it.
+Every other text field uses the same keyboard, with letters and a row of numbers.
+How that keyboard looks (QWERTY or A to Z) depends on the keyboard app of the TV.
+
+A new camera gets the next number of its group: Administration 1, Administration 2, and so on.
+Type another name to replace it.
+For the cameras of an NVR, choose a camera in the list and "Copy to channel 2": the copy keeps the address and login, moves to the next channel and takes the group's next name.
 
 Use "Test main" and "Test sub" to check a stream before saving.
 It is safer to create a separate, view-only user on each camera or NVR for this app.
@@ -78,19 +90,26 @@ It is safer to create a separate, view-only user on each camera or NVR for this 
 | Back | Close the menu; press again to exit | Back to the grid |
 
 To reorder cameras, long-press OK on a tile, choose Move, use the arrows to swap it into place, then press OK.
+A camera changes places only with cameras of its own group.
 
 ## Groups and what the live view shows
 
-Create groups in Cameras › Groups: choose "+ New group", name it, then tick its cameras.
-A camera can be in several groups.
-You can also set a camera's groups from its options in the Cameras list.
+The Cameras list shows each group with its cameras under it, in the order of the live view.
+Cameras from older versions that were in no group are listed at the end, under "Not in a group".
 
-In the live view, open the menu and choose View.
-Tick the groups to watch and choose Show; with nothing ticked, every camera is shown.
-The choice is kept after the TV is switched off.
+Choose a group to add a camera, rename it, move it up or down, or delete it.
+Deleting a group keeps its cameras, under "Not in a group".
+Choose a camera to edit it, move it up or down in its group, move it to another group, or delete it.
 
-To take a single camera off the live view, long-press OK on its tile and choose "Remove from live view".
-It stays saved: bring it back with View › Hidden cameras, or with "Show in live view" in the Cameras list.
+A camera keeps its automatic name for as long as you do not change it.
+Such a camera is renamed with its group, and takes the next number of its new group when it is moved.
+A name you typed yourself never changes.
+
+Each group and each camera has a tick box on the right: press Right to reach it, then OK to show or hide.
+A hidden group hides all its cameras, whatever their own tick box.
+The live view menu's View choice changes the same group tick boxes, and View › Hidden cameras brings back cameras hidden one by one.
+To take a single camera off the live view from the grid, long-press OK on its tile and choose "Remove from live view".
+All of this is kept after the TV is switched off.
 
 ## PIN lock
 

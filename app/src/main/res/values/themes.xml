@@ -74,4 +74,13 @@
         <item name="android:paddingTop">0dp</item>
         <item name="android:paddingBottom">0dp</item>
     </style>
+
+    <!-- The tick box on a camera list row that shows or hides a group or camera in the live view. -->
+    <style name="LiveToggle" parent="TvButton">
+        <item name="android:button">@null</item>
+        <item name="android:drawableStart">@drawable/live_toggle</item>
+        <item name="android:drawablePadding">12dp</item>
+        <item name="android:minWidth">@dimen/live_toggle_width</item>
+        <item name="android:textSize">17sp</item>
+    </style>
 </resources>

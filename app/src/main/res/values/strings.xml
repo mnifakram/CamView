@@ -22,8 +22,9 @@
     <string name="hint_open_menu">Press ▲ or Back for the menu</string>
     <string name="hint_back_to_exit">Press Back again to exit</string>
     <string name="hint_moving">Moving %1$s: use the arrows, press OK to drop</string>
+    <string name="hint_move_within_group">%1$s can only change places with cameras of its group. To change its group, use Cameras › Move to another group.</string>
     <string name="empty_title">No cameras yet</string>
-    <string name="empty_body">Add your Reolink, Dahua, Hikvision or any RTSP camera to start watching.</string>
+    <string name="empty_body">Add a group, such as Administration, then your Reolink, Dahua, Hikvision or any RTSP camera to start watching.</string>
     <string name="add_camera">Add camera</string>
     <string name="choose_layout">Choose layout</string>
     <string name="choose_quality">Picture quality</string>
@@ -36,9 +37,10 @@
     <string name="hint_removed_from_view">%1$s removed from the live view. Bring it back with View › Hidden cameras</string>
     <string name="menu_view">View: %1$s</string>
     <string name="view_all_cameras">All cameras</string>
+    <string name="view_no_groups_shown">No groups</string>
     <string name="view_title">Choose what to watch</string>
-    <string name="view_choose_groups">Groups to show (none ticked shows all cameras)</string>
-    <string name="view_no_groups">You have no groups yet. Create them in Cameras › Groups, then choose them here.</string>
+    <string name="view_choose_groups">Groups to show</string>
+    <string name="view_no_groups">You have no groups yet. Add them in Cameras.</string>
     <string name="view_open_cameras">Open Cameras</string>
     <string name="view_show">Show</string>
     <string name="view_hidden_cameras">Hidden cameras (%1$d)</string>
@@ -46,7 +48,7 @@
     <string name="view_show_all">Show all cameras</string>
     <string name="view_choose">Choose view</string>
     <string name="empty_view_title">Nothing to show here</string>
-    <string name="empty_view_body">The chosen groups have no cameras, or their cameras were removed from the live view.</string>
+    <string name="empty_view_body">The groups shown have no cameras, or their cameras were removed from the live view.</string>
     <string name="badge_hd">HD</string>
     <string name="badge_sd">SD</string>
     <string name="tile_label">%1$d · %2$s</string>
@@ -74,7 +76,7 @@
 
     <!-- Camera list -->
     <string name="cameras_title">Cameras</string>
-    <string name="cameras_empty">No cameras yet. Choose Add camera.</string>
+    <string name="cameras_empty">Start with a group, such as Administration or Warehouse, then add its cameras. They are named after the group: Administration 1, Administration 2…</string>
     <string name="camera_row_detail">%1$s · %2$s</string>
     <string name="camera_row_channel">%1$s · %2$s · channel %3$d</string>
     <string name="camera_edit">Edit</string>
@@ -85,27 +87,35 @@
     <string name="camera_delete">Delete</string>
     <string name="camera_delete_confirm">Delete %1$s?</string>
     <string name="cancel">Cancel</string>
-    <string name="camera_groups">Groups…</string>
+    <string name="camera_move_to_group">Move to another group</string>
+    <string name="camera_move_to_group_title">Move %1$s to</string>
     <string name="camera_hide_from_view">Remove from live view</string>
     <string name="camera_show_in_view">Show in live view</string>
-    <string name="camera_row_hidden">Hidden from live view</string>
-    <string name="camera_groups_title">Groups for %1$s</string>
+    <string name="camera_group_hidden">its group is hidden</string>
+    <string name="live_toggle_shown">Shown</string>
+    <string name="live_toggle_hidden">Hidden</string>
+    <string name="live_toggle_description">%1$s in the live view</string>
+    <string name="cameras_no_group">Not in a group</string>
+    <string name="add_camera_to_group">+ Add camera to %1$s</string>
     <string name="row_separator">%1$s · %2$s</string>
 
     <!-- Groups -->
-    <string name="groups_button">Groups</string>
-    <string name="groups_title">Groups</string>
+    <string name="add_group">Add group</string>
     <string name="group_new">+ New group</string>
     <string name="group_new_title">New group</string>
     <string name="group_rename_title">Rename group</string>
-    <string name="group_name_hint">Warehouse</string>
-    <string name="group_choose_cameras">Choose cameras</string>
+    <string name="group_name_hint">Administration</string>
+    <string name="group_add_camera">Add camera</string>
     <string name="group_rename">Rename</string>
+    <string name="group_move_up">Move group up</string>
+    <string name="group_move_down">Move group down</string>
+    <string name="group_hide_from_view">Hide group from live view</string>
+    <string name="group_show_in_view">Show group in live view</string>
     <string name="group_delete">Delete group</string>
-    <string name="group_delete_confirm">Delete the group %1$s? Its cameras are kept.</string>
-    <string name="group_cameras_title">Cameras in %1$s</string>
-    <string name="group_no_cameras">Add cameras first.</string>
-    <string name="ok">OK</string>
+    <string name="group_delete_confirm">Delete the group %1$s?</string>
+    <string name="group_delete_confirm_cameras">Delete the group %1$s? Its cameras are kept, under Not in a group.</string>
+    <string name="group_empty">No cameras yet</string>
+    <string name="group_hidden">hidden from live view</string>
 
     <!-- PIN lock -->
     <string name="pin_locked_title">Enter your PIN</string>
@@ -136,6 +146,7 @@
 
     <!-- Camera editor -->
     <string name="edit_title_new">Add camera</string>
+    <string name="edit_title_new_in_group">Add camera to %1$s</string>
     <string name="edit_title_existing">Edit camera</string>
     <string name="field_name">Name</string>
     <string name="field_name_hint">Front door</string>
@@ -143,6 +154,7 @@
     <string name="brand_choice">%1$s  ▾</string>
     <string name="field_host">IP address or host name</string>
     <string name="field_host_hint">192.168.1.64</string>
+    <string name="field_host_is_name">The address is a host name, with letters (for example DDNS)</string>
     <string name="field_port">RTSP port</string>
     <string name="field_channel">Channel</string>
     <string name="field_username">Username</string>
@@ -159,6 +171,7 @@
     <string name="test_sub">Test sub stream</string>
     <string name="save">Save</string>
     <string name="error_required">Required</string>
+    <string name="error_ip">Enter an IP address such as 192.168.1.64, or tick the host name box below</string>
     <string name="error_port">Enter a port between 1 and 65535</string>
     <string name="error_channel">Enter a channel between 1 and 64</string>
     <string name="error_url">Enter an rtsp:// URL</string>
@@ -208,10 +221,15 @@
         <item quantity="one">%1$d digit entered</item>
         <item quantity="other">%1$d digits entered</item>
     </plurals>
-    <plurals name="group_row">
-        <item quantity="one">%1$s (%2$d camera)</item>
-        <item quantity="other">%1$s (%2$d cameras)</item>
+    <plurals name="group_shown_count">
+        <item quantity="one">%1$d shown</item>
+        <item quantity="other">%1$d shown</item>
     </plurals>
+    <plurals name="group_camera_count">
+        <item quantity="one">%1$d camera</item>
+        <item quantity="other">%1$d cameras</item>
+    </plurals>
+
     <plurals name="view_group_count">
         <item quantity="one">%1$d group</item>
         <item quantity="other">%1$d groups</item>

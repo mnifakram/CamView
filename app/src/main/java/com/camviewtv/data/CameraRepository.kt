@@ -5,13 +5,16 @@ import android.util.AtomicFile
 import android.util.Log
 import com.camviewtv.model.Camera
 import com.camviewtv.model.CameraGroup
+import com.camviewtv.model.CameraNaming
+import com.camviewtv.model.orderByGroup
 import org.json.JSONException
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
 
 /**
- * The saved camera list, in channel order, and the camera groups. Persisted to app-private storage with [AtomicFile] so a
+ * The saved cameras and their groups. Cameras are kept in display order: group by group, then the
+ * cameras in no group. Persisted to app-private storage with [AtomicFile] so a
  * power cut while saving (common when a TV is switched off at the wall) can never corrupt it.
  *
  * All access happens on the main thread; the file is tiny so reads and writes are fast.
@@ -37,6 +40,18 @@ class CameraRepository private constructor(
 
     fun find(id: String): Camera? = cameras().firstOrNull { it.id == id }
 
+    fun findGroup(id: String?): CameraGroup? = id?.let { groupId -> groups().firstOrNull { it.id == groupId } }
+
+    /** The cameras of [groupId] (null: cameras in no group), in order. */
+    fun camerasIn(groupId: String?): List<Camera> = cameras().filter { it.groupId == groupId }
+
+    /** The automatic name for a camera added to [groupId] now; "Camera N" outside a group. */
+    fun nextCameraName(groupId: String?, ungroupedName: (Int) -> String): String {
+        val group = findGroup(groupId) ?: return ungroupedName(camerasIn(null).size + 1)
+        return CameraNaming.nextName(group.name, camerasIn(group.id).map { it.name })
+    }
+
+    /** Saves [camera]; a new one goes at the end of its group. */
     fun upsert(camera: Camera) {
         val list = cameras().toMutableList()
         val index = list.indexOfFirst { it.id == camera.id }
@@ -56,18 +71,49 @@ class CameraRepository private constructor(
 
     fun setHiddenFromLive(id: String, hidden: Boolean) = updateCamera(id) { it.copy(hiddenFromLive = hidden) }
 
-    fun setCameraGroups(id: String, groupIds: Set<String>) {
-        val known = groups().mapTo(HashSet()) { it.id }
-        updateCamera(id) { camera -> camera.copy(groupIds = groupIds.filterTo(LinkedHashSet()) { it in known }) }
+    /**
+     * Moves a camera to the end of [groupId] (null: out of every group). A camera with its
+     * automatic name takes the next automatic name of the new group.
+     */
+    fun moveToGroup(id: String, groupId: String?) {
+        val camera = find(id) ?: return
+        val target = findGroup(groupId)
+        if (camera.groupId == target?.id) return
+        val oldGroup = findGroup(camera.groupId)
+        val keepsAutomaticName = oldGroup != null && CameraNaming.automaticNumber(camera.name, oldGroup.name) != null
+        val name = if (keepsAutomaticName && target != null) {
+            CameraNaming.nextName(target.name, camerasIn(target.id).map { it.name })
+        } else {
+            camera.name
+        }
+        save(cameras().filterNot { it.id == id } + camera.copy(groupId = target?.id, name = name))
     }
 
-    /** Makes [cameraIds] exactly the members of the group [groupId]. */
-    fun setGroupMembers(groupId: String, cameraIds: Set<String>) {
-        if (groups().none { it.id == groupId }) return
-        save(cameras().map { camera ->
-            val groupIds = if (camera.id in cameraIds) camera.groupIds + groupId else camera.groupIds - groupId
-            if (groupIds == camera.groupIds) camera else camera.copy(groupIds = groupIds)
-        })
+    /** Moves a camera one place up ([delta] -1) or down (+1) among the cameras of its group. */
+    fun moveInGroup(id: String, delta: Int) {
+        val camera = find(id) ?: return
+        val inGroup = camerasIn(camera.groupId)
+        val from = inGroup.indexOf(camera)
+        val to = from + delta
+        if (to !in inGroup.indices) return
+        swap(camera.id, inGroup[to].id)
+    }
+
+    /**
+     * Exchanges the positions of two cameras of the same group, as when moving a tile onto another
+     * in the live view. Returns false, changing nothing, for cameras of different groups.
+     */
+    fun swap(idA: String, idB: String): Boolean {
+        val list = cameras().toMutableList()
+        val a = list.indexOfFirst { it.id == idA }
+        val b = list.indexOfFirst { it.id == idB }
+        if (a < 0 || b < 0 || list[a].groupId != list[b].groupId) return false
+        if (a == b) return true
+        val tmp = list[a]
+        list[a] = list[b]
+        list[b] = tmp
+        save(list)
+        return true
     }
 
     fun addGroup(name: String): CameraGroup {
@@ -76,40 +122,51 @@ class CameraRepository private constructor(
         return group
     }
 
-    fun renameGroup(id: String, name: String) =
-        save(cameras(), groups().map { if (it.id == id) it.copy(name = name) else it })
+    /** Renames the group; its cameras with automatic names are renamed with it. */
+    fun renameGroup(id: String, name: String) {
+        val group = findGroup(id) ?: return
+        save(
+            cameras().map { camera ->
+                val number = CameraNaming.automaticNumber(camera.name, group.name)
+                if (camera.groupId == id && number != null) camera.copy(name = CameraNaming.name(name, number)) else camera
+            },
+            groups().map { if (it.id == id) it.copy(name = name) else it },
+        )
+    }
 
-    /** Deletes the group; its cameras are kept. */
+    fun setGroupHidden(id: String, hidden: Boolean) =
+        save(cameras(), groups().map { if (it.id == id) it.copy(hiddenFromLive = hidden) else it })
+
+    /** Moves a group one place up ([delta] -1) or down (+1), with its cameras. */
+    fun moveGroup(id: String, delta: Int) {
+        val list = groups().toMutableList()
+        val from = list.indexOfFirst { it.id == id }
+        val to = from + delta
+        if (from < 0 || to !in list.indices) return
+        list.add(to, list.removeAt(from))
+        save(cameras(), list)
+    }
+
+    /** Deletes the group; its cameras are kept, in no group. */
     fun deleteGroup(id: String) = save(
-        cameras().map { if (id in it.groupIds) it.copy(groupIds = it.groupIds - id) else it },
+        cameras().map { if (it.groupId == id) it.copy(groupId = null) else it },
         groups().filterNot { it.id == id },
     )
 
+    /**
+     * Carries over the live-view choice of older versions, which showed only the [selectedGroupIds]:
+     * the other groups, and cameras in no group, are hidden instead.
+     */
+    fun applyLegacyLiveSelection(selectedGroupIds: Set<String>) {
+        if (groups().none { it.id in selectedGroupIds }) return
+        save(
+            cameras().map { if (it.groupId == null) it.copy(hiddenFromLive = true) else it },
+            groups().map { it.copy(hiddenFromLive = it.hiddenFromLive || it.id !in selectedGroupIds) },
+        )
+    }
+
     private fun updateCamera(id: String, change: (Camera) -> Camera) =
         save(cameras().map { if (it.id == id) change(it) else it })
-
-    /** Moves the camera at [from] so it ends up at [to], shifting the others. */
-    fun move(from: Int, to: Int) {
-        val list = cameras().toMutableList()
-        if (from !in list.indices || to !in list.indices || from == to) return
-        list.add(to, list.removeAt(from))
-        save(list)
-    }
-
-    /**
-     * Exchanges the positions of two cameras, as when dragging a tile onto another. By id, because
-     * the live view may show only some of the cameras.
-     */
-    fun swap(idA: String, idB: String) {
-        val list = cameras().toMutableList()
-        val a = list.indexOfFirst { it.id == idA }
-        val b = list.indexOfFirst { it.id == idB }
-        if (a < 0 || b < 0 || a == b) return
-        val tmp = list[a]
-        list[a] = list[b]
-        list[b] = tmp
-        save(list)
-    }
 
     private fun load(): Contents {
         val empty = Contents(emptyList(), emptyList())
@@ -124,8 +181,8 @@ class CameraRepository private constructor(
         return try {
             val result = CameraCodec.decode(text, secrets)
             lostPasswords = result.undecryptablePasswords
-            val contents = Contents(result.cameras, result.groups)
-            if (result.hasPlainTextPasswords) write(contents)
+            val contents = Contents(orderByGroup(result.cameras, result.groups), result.groups)
+            if (result.hasPlainTextPasswords || result.isOlderVersion) write(contents)
             contents
         } catch (e: JSONException) {
             // Keep the unreadable file aside instead of overwriting it on the next save.
@@ -135,7 +192,9 @@ class CameraRepository private constructor(
         }
     }
 
-    private fun save(cameras: List<Camera>, groups: List<CameraGroup> = groups()) = write(Contents(cameras, groups))
+    /** Saves with the cameras kept in group order, so the list, the file and the live view agree. */
+    private fun save(cameras: List<Camera>, groups: List<CameraGroup> = groups()) =
+        write(Contents(orderByGroup(cameras, groups), groups))
 
     private fun write(contents: Contents) {
         val bytes = CameraCodec.encode(contents.cameras, contents.groups, secrets).toByteArray(Charsets.UTF_8)

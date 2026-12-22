@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:baselineAligned="false"
@@ -37,7 +38,7 @@
                 android:layout_height="wrap_content"
                 android:hint="@string/field_name_hint"
                 android:importantForAutofill="no"
-                android:inputType="textCapWords" />
+                android:inputType="textVisiblePassword|textCapWords" />
 
             <TextView style="@style/FieldLabel" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/field_brand" />
             <TextView
@@ -65,9 +66,18 @@
                     style="@style/Field"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:digits="0123456789."
                     android:hint="@string/field_host_hint"
                     android:importantForAutofill="no"
-                    android:inputType="textUri|textNoSuggestions" />
+                    android:inputType="numberDecimal" />
+                <CheckBox
+                    android:id="@+id/host_is_name"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:text="@string/field_host_is_name"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="15sp" />
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -119,7 +129,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:importantForAutofill="no"
-                android:inputType="text|textNoSuggestions" />
+                android:inputType="textVisiblePassword" />
 
             <TextView style="@style/FieldLabel" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/field_password" />
             <EditText
@@ -143,6 +153,8 @@
                 style="@style/FieldLabel"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content" />
+            <!-- Every typed field uses the same letters-and-digits keyboard (visible password type: number row,
+                 no suggestions or autocorrect) so the TV keyboard looks the same everywhere; URLs too. -->
             <EditText
                 android:id="@+id/main_url"
                 style="@style/Field"
@@ -150,7 +162,8 @@
                 android:layout_height="wrap_content"
                 android:hint="@string/field_url_hint"
                 android:importantForAutofill="no"
-                android:inputType="textUri|textNoSuggestions" />
+                android:inputType="textVisiblePassword"
+                tools:ignore="TextFields" />
 
             <TextView
                 android:id="@+id/sub_url_label"
@@ -165,7 +178,8 @@
                 android:hint="@string/field_url_hint"
                 android:importantForAutofill="no"
                 android:imeOptions="actionDone|flagNoExtractUi"
-                android:inputType="textUri|textNoSuggestions" />
+                android:inputType="textVisiblePassword"
+                tools:ignore="TextFields" />
         </LinearLayout>
     </ScrollView>
 

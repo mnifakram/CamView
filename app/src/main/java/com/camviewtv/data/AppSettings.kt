@@ -69,11 +69,16 @@ class AppSettings(context: Context) {
         get() = prefs.getInt(KEY_PAGE, 0)
         set(value) = prefs.edit { putInt(KEY_PAGE, value) }
 
-    /** Groups shown in the live view; empty shows every camera. */
-    var liveGroupIds: Set<String>
+    /**
+     * The groups older versions showed in the live view (empty: all), removed as it is read. The
+     * live view now follows each group's own shown or hidden setting.
+     */
+    fun takeLegacyLiveGroupIds(): Set<String> {
         // Copied: the set returned by SharedPreferences must not be modified or kept.
-        get() = prefs.getStringSet(KEY_LIVE_GROUPS, null)?.toSet() ?: emptySet()
-        set(value) = prefs.edit { putStringSet(KEY_LIVE_GROUPS, value.toSet()) }
+        val ids = prefs.getStringSet(KEY_LIVE_GROUPS, null)?.toSet() ?: return emptySet()
+        prefs.edit { remove(KEY_LIVE_GROUPS) }
+        return ids
+    }
 
     fun playback() = PlaybackSettings(quality, forceTcp, audioInFullScreen)
 
