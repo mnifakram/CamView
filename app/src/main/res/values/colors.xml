@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="background">#FF0B0D10</color>
+    <color name="surface">#FF171A1F</color>
+    <color name="surface_focused">#FF2A3038</color>
+    <color name="accent">#FF3D8BFF</color>
+    <color name="accent_move">#FFFFA726</color>
+    <color name="text_primary">#FFF2F4F7</color>
+    <color name="text_secondary">#FFA6ADB8</color>
+    <color name="tile_gap">#FF1E2228</color>
+    <color name="overlay">#B3000000</color>
+    <color name="warning">#FFFFB74D</color>
+    <color name="badge_hd">#CC2E7D32</color>
+    <color name="badge_sd">#CC546E7A</color>
+</resources>

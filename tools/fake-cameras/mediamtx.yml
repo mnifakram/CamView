@@ -1,0 +1,28 @@
+# Local RTSP server that imitates Reolink / Dahua stream paths, for testing without real cameras.
+# Viewer credentials deliberately contain characters that must be URL-encoded.
+logLevel: info
+authMethod: internal
+authInternalUsers:
+  - user: publisher
+    pass: publisher
+    ips: ['127.0.0.1', '::1']
+    permissions:
+      - action: publish
+  - user: admin
+    pass: 'p@ss:W0rd#1'
+    permissions:
+      - action: read
+# Loopback only: the Android emulator reaches it as 10.0.2.2, nothing on the LAN can.
+# Use :8554 to test from a real TV on the same network.
+rtspAddress: 127.0.0.1:8554
+# Dahua and Reolink cameras use Digest authentication.
+rtspAuthMethods: [digest]
+# The emulator's NAT cannot carry RTP over UDP; this also exercises the app's TCP fallback.
+rtspTransports: [tcp]
+rtmp: false
+hls: false
+webrtc: false
+srt: false
+api: false
+paths:
+  all_others:

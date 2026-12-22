@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="screen_padding_h">48dp</dimen>
+    <dimen name="screen_padding_v">27dp</dimen>
+    <dimen name="tile_gap">2dp</dimen>
+    <dimen name="focus_stroke">3dp</dimen>
+    <dimen name="button_radius">6dp</dimen>
+    <dimen name="pin_key_size">104dp</dimen>
+    <dimen name="pin_key_height">64dp</dimen>
+    <dimen name="pin_key_gap">6dp</dimen>
+</resources>

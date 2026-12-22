@@ -1,0 +1,223 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">CamView TV</string>
+
+    <!-- Quality modes -->
+    <string name="quality_fluent">Fluent</string>
+    <string name="quality_fluent_description">Low-resolution streams everywhere and the shortest delay. Uses the least CPU, memory and network.</string>
+    <string name="quality_balanced">Balanced</string>
+    <string name="quality_balanced_description">Low resolution in multi-camera views, full resolution when one camera fills the screen.</string>
+    <string name="quality_clear">Clear</string>
+    <string name="quality_clear_description">Full resolution everywhere with a larger buffer. Tiles the TV cannot decode drop to low resolution automatically.</string>
+
+    <string name="scale_fit">Keep aspect ratio</string>
+    <string name="scale_stretch">Stretch to fill tile</string>
+
+    <!-- Live view -->
+    <string name="menu_layout">Layout: %1$s</string>
+    <string name="menu_quality">Quality: %1$s</string>
+    <string name="menu_cameras">Cameras</string>
+    <string name="menu_settings">Settings</string>
+    <string name="page_indicator">Page %1$d / %2$d</string>
+    <string name="hint_open_menu">Press ▲ or Back for the menu</string>
+    <string name="hint_back_to_exit">Press Back again to exit</string>
+    <string name="hint_moving">Moving %1$s: use the arrows, press OK to drop</string>
+    <string name="empty_title">No cameras yet</string>
+    <string name="empty_body">Add your Reolink, Dahua, Hikvision or any RTSP camera to start watching.</string>
+    <string name="add_camera">Add camera</string>
+    <string name="choose_layout">Choose layout</string>
+    <string name="choose_quality">Picture quality</string>
+    <string name="tile_full_screen">Full screen</string>
+    <string name="tile_exit_full_screen">Back to grid</string>
+    <string name="tile_move">Move to another position</string>
+    <string name="tile_reconnect">Reconnect</string>
+    <string name="tile_edit">Edit camera</string>
+    <string name="tile_remove_from_view">Remove from live view</string>
+    <string name="hint_removed_from_view">%1$s removed from the live view. Bring it back with View › Hidden cameras</string>
+    <string name="menu_view">View: %1$s</string>
+    <string name="view_all_cameras">All cameras</string>
+    <string name="view_title">Choose what to watch</string>
+    <string name="view_choose_groups">Groups to show (none ticked shows all cameras)</string>
+    <string name="view_no_groups">You have no groups yet. Create them in Cameras › Groups, then choose them here.</string>
+    <string name="view_open_cameras">Open Cameras</string>
+    <string name="view_show">Show</string>
+    <string name="view_hidden_cameras">Hidden cameras (%1$d)</string>
+    <string name="view_hidden_title">Tick the cameras to show again</string>
+    <string name="view_show_all">Show all cameras</string>
+    <string name="view_choose">Choose view</string>
+    <string name="empty_view_title">Nothing to show here</string>
+    <string name="empty_view_body">The chosen groups have no cameras, or their cameras were removed from the live view.</string>
+    <string name="badge_hd">HD</string>
+    <string name="badge_sd">SD</string>
+    <string name="tile_label">%1$d · %2$s</string>
+
+    <!-- Stream status -->
+    <string name="status_connecting">Connecting…</string>
+    <string name="status_retrying">%1$s\nRetrying in %2$d s</string>
+    <string name="status_reconnecting">%1$s\nReconnecting…</string>
+    <string name="status_checking_again">%1$s\nChecking again in %2$d s</string>
+    <string name="status_stopped">%1$s\nPress OK and choose Reconnect to try again</string>
+    <string name="failure_decoder">The TV cannot decode this stream</string>
+    <string name="failure_auth">Wrong username or password</string>
+    <string name="failure_not_found">Stream not found. Check the channel or URL</string>
+    <string name="failure_busy">Camera busy (too many viewers)</string>
+    <string name="failure_unknown_host">Unknown camera address</string>
+    <string name="failure_unreachable">Camera unreachable</string>
+    <string name="failure_no_video">No video received</string>
+    <string name="failure_slow">Video arriving too slowly</string>
+    <string name="failure_empty_channel">No camera on this channel</string>
+    <string name="failure_stalled">Stream stalled</string>
+    <string name="failure_ended">Stream closed by camera</string>
+    <string name="failure_not_configured">Stream address not set</string>
+    <string name="failure_other">Connection lost</string>
+    <string name="failure_other_code">Camera error %1$d</string>
+
+    <!-- Camera list -->
+    <string name="cameras_title">Cameras</string>
+    <string name="cameras_empty">No cameras yet. Choose Add camera.</string>
+    <string name="camera_row_detail">%1$s · %2$s</string>
+    <string name="camera_row_channel">%1$s · %2$s · channel %3$d</string>
+    <string name="camera_edit">Edit</string>
+    <string name="camera_copy_next_channel">Copy to channel %1$d (same address and login)</string>
+    <string name="camera_channel_name">Channel %1$d</string>
+    <string name="camera_move_up">Move up</string>
+    <string name="camera_move_down">Move down</string>
+    <string name="camera_delete">Delete</string>
+    <string name="camera_delete_confirm">Delete %1$s?</string>
+    <string name="cancel">Cancel</string>
+    <string name="camera_groups">Groups…</string>
+    <string name="camera_hide_from_view">Remove from live view</string>
+    <string name="camera_show_in_view">Show in live view</string>
+    <string name="camera_row_hidden">Hidden from live view</string>
+    <string name="camera_groups_title">Groups for %1$s</string>
+    <string name="row_separator">%1$s · %2$s</string>
+
+    <!-- Groups -->
+    <string name="groups_button">Groups</string>
+    <string name="groups_title">Groups</string>
+    <string name="group_new">+ New group</string>
+    <string name="group_new_title">New group</string>
+    <string name="group_rename_title">Rename group</string>
+    <string name="group_name_hint">Warehouse</string>
+    <string name="group_choose_cameras">Choose cameras</string>
+    <string name="group_rename">Rename</string>
+    <string name="group_delete">Delete group</string>
+    <string name="group_delete_confirm">Delete the group %1$s? Its cameras are kept.</string>
+    <string name="group_cameras_title">Cameras in %1$s</string>
+    <string name="group_no_cameras">Add cameras first.</string>
+    <string name="ok">OK</string>
+
+    <!-- PIN lock -->
+    <string name="pin_locked_title">Enter your PIN</string>
+    <string name="pin_locked_subtitle">CamView TV is locked.</string>
+    <string name="pin_current_title">Enter your current PIN</string>
+    <string name="pin_new_title">Choose a PIN</string>
+    <string name="pin_new_subtitle">4 to 8 digits. You will need it every time the app opens.</string>
+    <string name="pin_confirm_title">Enter the new PIN again</string>
+    <string name="pin_confirm_subtitle">To make sure it was typed correctly.</string>
+    <string name="pin_mismatch">The two PINs were different. Choose a PIN again.</string>
+    <string name="pin_too_short">Enter at least 4 digits, then choose OK.</string>
+    <string name="pin_wrong">Wrong PIN.</string>
+    <string name="pin_wrong_last_free">Wrong PIN. After one more wrong try you will have to wait.</string>
+    <string name="pin_wait">Too many wrong tries. Try again in %1$s.</string>
+    <string name="pin_footer_unlock">Use the number keys on the remote, or the keypad. Back deletes a digit.\nForgot the PIN? Clear this app\'s data in the TV\'s Settings › Apps. That also deletes the saved cameras.</string>
+    <string name="pin_footer_set">Use the number keys on the remote, or the keypad. Back deletes a digit.</string>
+    <string name="pin_key_delete">Delete</string>
+    <string name="pin_key_ok">OK</string>
+    <string name="pin_set_done">PIN lock is on.</string>
+    <string name="pin_changed">PIN changed.</string>
+    <string name="pin_removed">PIN lock is off.</string>
+
+    <!-- Brands -->
+    <string name="brand_reolink">Reolink</string>
+    <string name="brand_dahua">Dahua / Amcrest</string>
+    <string name="brand_hikvision">Hikvision</string>
+    <string name="brand_custom">Other (custom RTSP URL)</string>
+
+    <!-- Camera editor -->
+    <string name="edit_title_new">Add camera</string>
+    <string name="edit_title_existing">Edit camera</string>
+    <string name="field_name">Name</string>
+    <string name="field_name_hint">Front door</string>
+    <string name="field_brand">Brand</string>
+    <string name="brand_choice">%1$s  ▾</string>
+    <string name="field_host">IP address or host name</string>
+    <string name="field_host_hint">192.168.1.64</string>
+    <string name="field_port">RTSP port</string>
+    <string name="field_channel">Channel</string>
+    <string name="field_username">Username</string>
+    <string name="field_password">Password</string>
+    <string name="field_show_password">Show password</string>
+    <string name="field_main_url">Main stream URL</string>
+    <string name="field_sub_url">Sub stream URL (optional)</string>
+    <string name="field_main_url_override">Custom main stream URL (optional, overrides the preset)</string>
+    <string name="field_sub_url_override">Custom sub stream URL (optional, overrides the preset)</string>
+    <string name="field_url_hint">rtsp://192.168.1.64:554/live</string>
+    <string name="resolved_urls">Main: %1$s\nSub: %2$s</string>
+    <string name="resolved_none">not set</string>
+    <string name="test_main">Test main stream</string>
+    <string name="test_sub">Test sub stream</string>
+    <string name="save">Save</string>
+    <string name="error_required">Required</string>
+    <string name="error_port">Enter a port between 1 and 65535</string>
+    <string name="error_channel">Enter a channel between 1 and 64</string>
+    <string name="error_url">Enter an rtsp:// URL</string>
+    <string name="error_need_url">Enter at least one stream URL</string>
+    <string name="default_camera_name">Camera %1$d</string>
+    <string name="preview_hint">Choose a test button to preview the stream here.</string>
+    <string name="brand_help_reolink">Enable RTSP on the camera or NVR first (Network › Advanced › Port settings). For an NVR, enter the NVR address and the camera\'s channel; for a single camera, channel 1.</string>
+    <string name="brand_help_dahua">RTSP is on by default. For an NVR, enter the NVR address and the camera\'s channel; for a single camera, channel 1.</string>
+    <string name="brand_help_hikvision">For an NVR, enter the NVR address and the camera\'s channel; for a single camera, channel 1.</string>
+    <string name="brand_help_custom">Enter the stream URLs from your camera\'s manual. Credentials typed in the URL are moved to the fields below.</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="setting_quality">Picture quality</string>
+    <string name="setting_transport">Network transport</string>
+    <string name="setting_transport_tcp">TCP (most reliable)</string>
+    <string name="setting_transport_udp">UDP (lower overhead, may show artefacts on Wi-Fi)</string>
+    <string name="setting_scale">Video scaling</string>
+    <string name="setting_names">Camera names on tiles</string>
+    <string name="setting_audio">Sound in full screen</string>
+    <string name="setting_tour">Automatic page rotation</string>
+    <string name="setting_tour_off">Off</string>
+    <string name="setting_boot">Start when the TV starts</string>
+    <string name="setting_boot_description">Opens the live view after the TV boots. Some TVs only sleep when switched off; the app then resumes where it was.</string>
+    <string name="setting_pin">PIN lock</string>
+    <string name="setting_pin_description_off">Ask for a PIN before showing any camera.</string>
+    <string name="setting_pin_description_on">The PIN is asked when the app opens and whenever it comes back from Home, another app or standby.</string>
+    <string name="setting_pin_change">Change PIN</string>
+    <string name="setting_pin_turn_off">Turn off PIN lock</string>
+    <string name="setting_version">Version</string>
+    <string name="on">On</string>
+    <string name="off">Off</string>
+
+    <plurals name="lost_passwords">
+        <item quantity="one">%1$d camera password could not be restored. Please enter it again.</item>
+        <item quantity="other">%1$d camera passwords could not be restored. Please enter them again.</item>
+    </plurals>
+    <plurals name="pin_wrong_attempts_left">
+        <item quantity="one">Wrong PIN. %1$d more wrong try before you have to wait.</item>
+        <item quantity="other">Wrong PIN. %1$d more wrong tries before you have to wait.</item>
+    </plurals>
+    <plurals name="pin_progress_known">
+        <item quantity="one">%1$d of %2$d digit entered</item>
+        <item quantity="other">%1$d of %2$d digits entered</item>
+    </plurals>
+    <plurals name="pin_progress_unknown">
+        <item quantity="one">%1$d digit entered</item>
+        <item quantity="other">%1$d digits entered</item>
+    </plurals>
+    <plurals name="group_row">
+        <item quantity="one">%1$s (%2$d camera)</item>
+        <item quantity="other">%1$s (%2$d cameras)</item>
+    </plurals>
+    <plurals name="view_group_count">
+        <item quantity="one">%1$d group</item>
+        <item quantity="other">%1$d groups</item>
+    </plurals>
+    <plurals name="setting_tour_seconds">
+        <item quantity="one">Every %1$d second</item>
+        <item quantity="other">Every %1$d seconds</item>
+    </plurals>
+</resources>

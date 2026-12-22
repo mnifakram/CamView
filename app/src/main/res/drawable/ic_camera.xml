@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A dome security camera, drawn in a 108x108 adaptive-icon canvas (safe zone: centre 66dp). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:fillColor="#FFF2F4F7" android:pathData="M30,38h48a4,4 0,0 1,4 4v4H26v-4a4,4 0,0 1,4,-4z" />
+    <path android:fillColor="#FFF2F4F7" android:pathData="M32,46h44v4a22,22 0,0 1,-44 0z" />
+    <path android:fillColor="#FF0B0D10" android:pathData="M54,53m-10,0a10,10 0,1 1,20 0a10,10 0,1 1,-20 0" />
+    <path android:fillColor="#FF3D8BFF" android:pathData="M54,53m-5,0a5,5 0,1 1,10 0a5,5 0,1 1,-10 0" />
+    <path android:fillColor="#FFFF5252" android:pathData="M68,44m-2,0a2,2 0,1 1,4 0a2,2 0,1 1,-4 0" />
+</vector>

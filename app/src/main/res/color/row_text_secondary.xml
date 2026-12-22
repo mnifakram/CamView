@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Secondary text on a focusable row: brighter while the row is focused (blue), so it stays readable. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:color="#E6FFFFFF" android:state_focused="true" />
+    <item android:color="@color/text_secondary" />
+</selector>
