@@ -1,7 +1,13 @@
 # CamView TV
 
-A lightweight IP camera viewer for Android TV (Android 8.0 and newer).
-It plays RTSP streams from Reolink, Dahua, Hikvision and other cameras or NVRs in NVR-style layouts.
+A lightweight IP camera viewer for Android TV (Android 8.0 and newer), with a companion app for iPhone and iPad.
+Both play RTSP streams from Reolink, Dahua, Hikvision and other cameras or NVRs in NVR-style layouts.
+
+| Folder | App |
+| --- | --- |
+| `android/` | The Android TV app (Kotlin, Media3 ExoPlayer). |
+| `iphone/` | The iPhone and iPad app (Swift, SwiftUI, VLCKit). See [iPhone and iPad app](#iphone-and-ipad-app). |
+| `tools/fake-cameras/` | Fake RTSP cameras for testing both apps without real cameras. |
 
 ## Features
 
@@ -42,7 +48,7 @@ adb connect <tv-ip>:5555
 ```
 
 ```bash
-adb install -r app/build/outputs/apk/release/app-release.apk
+adb install -r android/app/build/outputs/apk/release/app-release.apk
 ```
 
 The TV shows a prompt to allow debugging the first time; accept it on the TV.
@@ -139,6 +145,11 @@ Some TV brands block apps from starting at boot; in that case open the app from 
 ## Building
 
 Requirements: JDK 17 or newer and the Android SDK (platform 36).
+Run the Gradle commands from the `android` folder.
+
+```bash
+cd android
+```
 
 ```bash
 ./gradlew testDebugUnitTest lintDebug assembleDebug
@@ -151,7 +162,7 @@ Create one once and keep a backup: without the same key you cannot install updat
 keytool -genkeypair -v -keystore keystore/release.jks -alias camview -keyalg RSA -keysize 4096 -validity 10000
 ```
 
-Then create `keystore.properties` in the project root (it is git-ignored):
+Then create `keystore.properties` in the `android` folder (it is git-ignored):
 
 ```properties
 storeFile=keystore/release.jks
@@ -164,11 +175,12 @@ keyPassword=<key password>
 ./gradlew assembleRelease
 ```
 
-The APK is written to `app/build/outputs/apk/release/app-release.apk`.
+The APK is written to `android/app/build/outputs/apk/release/app-release.apk`.
 
 ## Building on GitHub
 
-The `Build APK` workflow runs the unit tests and lint, then builds the APK, on every push to `main`, on pull requests and when started by hand from the Actions tab.
+The `Build Android APK` workflow runs the unit tests and lint, then builds the APK, on every push to `main`, on pull requests and when started by hand from the Actions tab.
+Changes limited to the `iphone` folder do not start it.
 The APK is attached to the run as the `CamViewTV-apk` artifact.
 Pushing a tag such as `v1.0.1` also publishes the APK as a GitHub release.
 
@@ -184,17 +196,80 @@ For updates that keep the cameras, add the release key from "Building" as reposi
 | `RELEASE_KEY_PASSWORD` | The key password |
 
 ```bash
-base64 -i keystore/release.jks | gh secret set RELEASE_KEYSTORE_BASE64
+base64 -i android/keystore/release.jks | gh secret set RELEASE_KEYSTORE_BASE64
 ```
 
-Android only installs an update when its `versionCode` in `app/build.gradle.kts` is equal or higher, so raise it with each release.
+Android only installs an update when its `versionCode` in `android/app/build.gradle.kts` is equal or higher, so raise it with each release.
 
 ## Test cameras
 
 `tools/fake-cameras/start.sh` runs fake Reolink- and Dahua-style RTSP cameras on this computer for testing without real cameras.
 It needs [mediamtx](https://github.com/bluenviron/mediamtx/releases) and ffmpeg, and listens only on 127.0.0.1:8554.
 From the Android emulator, use host `10.0.2.2`, port `8554`, user `admin` and the password written in `tools/fake-cameras/mediamtx.yml`.
+From the iPhone Simulator, use host `127.0.0.1` instead.
 
 ```bash
 tools/fake-cameras/start.sh /path/to/mediamtx
 ```
+
+## iPhone and iPad app
+
+The `iphone` folder holds the same viewer for iPhone and iPad (iOS 16 and newer).
+It has the same layouts, groups, show and hide switches, quality modes, PIN lock, automatic camera names and reconnection rules as the TV app.
+
+Differences from the TV app:
+
+- Touch instead of the remote: double-tap a tile for full screen and back, swipe left or right to change page (or camera, in full screen), and touch and hold a tile for its options.
+- To move a camera, touch and hold its tile, choose "Move to another position", then tap the tile it should swap with.
+- In landscape on a phone the video fills the screen and the controls hide after a few seconds; tap to show them.
+- A main stream that the phone cannot decode is not switched to the sub stream automatically; choose Fluent or Balanced quality instead.
+- "Keep the screen on" replaces "Start when the TV starts", for a phone or iPad used as a monitor.
+- Passwords are encrypted with a key kept in the iOS Keychain on this device only, so they are not readable from backups.
+- The PIN's salted hash and the wrong-try count are kept in the Keychain too; the app switcher shows a cover instead of the cameras.
+- If the PIN is forgotten, delete the app and install it again: the first start after installing clears what the app left in the Keychain, along with the saved cameras.
+- The phone asks once for permission to reach devices on the local network; the app needs it to reach the cameras.
+
+Video is played by [VLCKit](https://code.videolan.org/videolan/VLCKit) 3.7.5 from VideoLAN, because iOS cannot play RTSP by itself.
+VLCKit is licensed under the LGPL 2.1; its licence text is saved as `iphone/Vendor/MobileVLCKit-COPYING.txt` when it is downloaded.
+VLC only reports that a stream failed, so when one does the app asks the camera directly (one RTSP request) whether the password is wrong, the channel does not exist or the camera cannot be reached.
+
+### Building the iPhone app
+
+Requirements: a Mac with Xcode 16.4 or newer.
+VLCKit (about 230 MB) is not stored in the repository; download it once:
+
+```bash
+iphone/scripts/fetch-vlckit.sh
+```
+
+The script checks the download against a fixed SHA-256 checksum before using it.
+Then open `iphone/CamView.xcodeproj` in Xcode.
+
+To run the unit tests from the command line:
+
+```bash
+cd iphone && xcodebuild test -project CamView.xcodeproj -scheme CamView -destination 'platform=iOS Simulator,name=iPhone 16 Pro'
+```
+
+The player tests that play real streams run only when a test camera is given, for example a fake camera from `tools/fake-cameras`:
+
+```bash
+cd iphone && TEST_RUNNER_CAMVIEW_TEST_RTSP='rtsp://admin:PASSWORD@127.0.0.1:8554/Preview_01_sub' xcodebuild test -project CamView.xcodeproj -scheme CamView -destination 'platform=iOS Simulator,name=iPhone 16 Pro'
+```
+
+### Installing on an iPhone
+
+Apple only lets apps signed with an Apple account run on an iPhone, so the app is installed from Xcode:
+
+1. Connect the iPhone with a cable, and turn on Developer Mode on it (Settings › Privacy & Security › Developer Mode).
+2. In Xcode, open the CamView target's Signing & Capabilities tab, choose your team (sign in with your Apple ID in Xcode's settings if none is listed), and change the bundle identifier if Xcode reports it is taken.
+3. Choose the iPhone as the run destination and press Run.
+
+With a free Apple ID the app stops opening after 7 days and has to be installed again from Xcode.
+A paid Apple Developer account removes that limit and allows TestFlight.
+
+### Building the iPhone app on GitHub
+
+The `Build iPhone app` workflow runs the unit tests in the Simulator and checks that the app builds for iPhones, on every push to `main` that changes the `iphone` folder, on such pull requests and when started by hand.
+It does not produce an installable app, which would need your Apple signing certificate.
+

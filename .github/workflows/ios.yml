@@ -1,0 +1,53 @@
+name: Build iPhone app
+
+on:
+  push:
+    branches: [main]
+    paths: ["iphone/**", ".github/workflows/ios.yml"]
+  pull_request:
+    paths: ["iphone/**", ".github/workflows/ios.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: iphone
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/cache@v6
+        with:
+          path: iphone/Vendor
+          key: vlckit-${{ hashFiles('iphone/scripts/fetch-vlckit.sh') }}
+
+      - name: Fetch VLCKit
+        run: scripts/fetch-vlckit.sh
+
+      - name: Unit tests
+        run: >
+          xcodebuild test
+          -project CamView.xcodeproj -scheme CamView
+          -destination 'platform=iOS Simulator,OS=18.5,name=iPhone 16'
+          -derivedDataPath build
+
+      # Installing on an iPhone needs a signature from the user's own Apple account, so CI only
+      # checks that the app builds for devices.
+      - name: Build for iPhone (unsigned)
+        run: >
+          xcodebuild build
+          -project CamView.xcodeproj -scheme CamView -configuration Release
+          -destination 'generic/platform=iOS'
+          -derivedDataPath build
+          CODE_SIGNING_ALLOWED=NO
