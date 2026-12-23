@@ -1,15 +1,17 @@
-# CamView TV
+# CamView
 
-A lightweight IP camera viewer for Android TV (Android 8.0 and newer), with a companion app for iPhone and iPad.
-Both play RTSP streams from Reolink, Dahua, Hikvision and other cameras or NVRs in NVR-style layouts.
+IP camera viewers for Android TV (Android 8.0 and newer) and for iPhone and iPad (iOS 16 and newer).
+Both apps play RTSP streams from Reolink, Dahua, Hikvision and other cameras or NVRs in NVR-style layouts.
 
 | Folder | App |
 | --- | --- |
-| `android/` | The Android TV app (Kotlin, Media3 ExoPlayer). |
+| `android/` | CamView TV, the Android TV app (Kotlin, Media3 ExoPlayer). See [Android TV app](#android-tv-app). |
 | `iphone/` | The iPhone and iPad app (Swift, SwiftUI, VLCKit). See [iPhone and iPad app](#iphone-and-ipad-app). |
 | `tools/fake-cameras/` | Fake RTSP cameras for testing both apps without real cameras. |
 
-## Features
+## Android TV app
+
+### Features
 
 - Layouts: 1, 1×2, 1+2, 2+1 (two big, one small), 2×2, 1+5, 1+7, 2×4, 3×3, 2+8, 1+12 and 4×4.
 - More cameras than the layout holds are split into pages.
@@ -23,7 +25,7 @@ Both play RTSP streams from Reolink, Dahua, Hikvision and other cameras or NVRs 
 - Streams reconnect by themselves after network drops, with a growing delay between attempts.
 - A wrong password is not retried, so the camera does not lock the account.
 
-## Picture quality
+### Picture quality
 
 | Mode | Grid views | One camera full screen | Use it when |
 | --- | --- | --- | --- |
@@ -36,7 +38,7 @@ Many grid tiles on the main stream can exceed what an Android TV box can decode,
 If a main stream cannot be decoded, the tile falls back to the sub stream on its own.
 The tile badge shows which stream is playing: HD (main) or SD (sub).
 
-## Installing on the TV
+### Installing on the TV
 
 1. On the TV, open Settings → Device Preferences → About and press OK on "Build" seven times to enable developer options.
 2. In Settings → Device Preferences → Developer options, turn on "USB debugging" or "Network debugging" (the name depends on the TV).
@@ -54,7 +56,7 @@ adb install -r android/app/build/outputs/apk/release/app-release.apk
 The TV shows a prompt to allow debugging the first time; accept it on the TV.
 Alternatively, copy the APK to a USB stick and install it with a file manager that is allowed to install unknown apps.
 
-## Adding cameras
+### Adding cameras
 
 Open the menu (Menu key, or Back once) and choose Cameras.
 Choose Add group and name the group, such as Administration; the form for its first camera opens straight away.
@@ -83,7 +85,7 @@ For the cameras of an NVR, choose a camera in the list and "Copy to channel 2": 
 Use "Test main" and "Test sub" to check a stream before saving.
 It is safer to create a separate, view-only user on each camera or NVR for this app.
 
-## Remote control
+### Remote control
 
 | Key | In the grid | In full screen |
 | --- | --- | --- |
@@ -98,7 +100,7 @@ It is safer to create a separate, view-only user on each camera or NVR for this 
 To reorder cameras, long-press OK on a tile, choose Move, use the arrows to swap it into place, then press OK.
 A camera changes places only with cameras of its own group.
 
-## Groups and what the live view shows
+### Groups and what the live view shows
 
 The Cameras list shows each group with its cameras under it, in the order of the live view.
 Cameras from older versions that were in no group are listed at the end, under "Not in a group".
@@ -117,7 +119,7 @@ The live view menu's View choice changes the same group tick boxes, and View ›
 To take a single camera off the live view from the grid, long-press OK on its tile and choose "Remove from live view".
 All of this is kept after the TV is switched off.
 
-## PIN lock
+### PIN lock
 
 Turn on "PIN lock" in Settings and choose a PIN of 4 to 8 digits, entered twice.
 From then on the PIN is asked when the app opens and whenever it comes back from Home, another app or standby.
@@ -136,13 +138,13 @@ If the PIN is forgotten, clear the app's data in the TV's Settings › Apps, whi
 Only a salted hash of the PIN is stored, in the app's private storage, which is excluded from backups.
 While a PIN is set, the app's screens are marked secure: the TV's recent-apps list, screenshots and screen casting show them as black.
 
-## Starting with the TV
+### Starting with the TV
 
 Turn on "Start when the TV starts" in Settings to open the live view after the TV boots.
 Many TVs only sleep when switched off with the remote, so the app simply resumes where it was.
 Some TV brands block apps from starting at boot; in that case open the app from the home screen.
 
-## Building
+### Building the TV app
 
 Requirements: JDK 17 or newer and the Android SDK (platform 36).
 Run the Gradle commands from the `android` folder.
@@ -177,7 +179,7 @@ keyPassword=<key password>
 
 The APK is written to `android/app/build/outputs/apk/release/app-release.apk`.
 
-## Building on GitHub
+### Building the TV app on GitHub
 
 The `Build Android APK` workflow runs the unit tests and lint, then builds the APK, on every push to `main`, on pull requests and when started by hand from the Actions tab.
 Changes limited to the `iphone` folder do not start it.
@@ -186,7 +188,7 @@ Pushing a tag such as `v1.0.1` also publishes the APK as a GitHub release.
 
 Without signing secrets the workflow builds a debug APK, signed with a key that changes on every run.
 Android refuses to install it over a build from another run, so the old app must be uninstalled first, which deletes the saved cameras.
-For updates that keep the cameras, add the release key from "Building" as repository secrets in Settings › Secrets and variables › Actions:
+For updates that keep the cameras, add the release key from "Building the TV app" as repository secrets in Settings › Secrets and variables › Actions:
 
 | Secret | Value |
 | --- | --- |
@@ -200,17 +202,6 @@ base64 -i android/keystore/release.jks | gh secret set RELEASE_KEYSTORE_BASE64
 ```
 
 Android only installs an update when its `versionCode` in `android/app/build.gradle.kts` is equal or higher, so raise it with each release.
-
-## Test cameras
-
-`tools/fake-cameras/start.sh` runs fake Reolink- and Dahua-style RTSP cameras on this computer for testing without real cameras.
-It needs [mediamtx](https://github.com/bluenviron/mediamtx/releases) and ffmpeg, and listens only on 127.0.0.1:8554.
-From the Android emulator, use host `10.0.2.2`, port `8554`, user `admin` and the password written in `tools/fake-cameras/mediamtx.yml`.
-From the iPhone Simulator, use host `127.0.0.1` instead.
-
-```bash
-tools/fake-cameras/start.sh /path/to/mediamtx
-```
 
 ## iPhone and iPad app
 
@@ -273,3 +264,13 @@ A paid Apple Developer account removes that limit and allows TestFlight.
 The `Build iPhone app` workflow runs the unit tests in the Simulator and checks that the app builds for iPhones, on every push to `main` that changes the `iphone` folder, on such pull requests and when started by hand.
 It does not produce an installable app, which would need your Apple signing certificate.
 
+## Test cameras
+
+`tools/fake-cameras/start.sh` runs fake Reolink- and Dahua-style RTSP cameras on this computer for testing without real cameras.
+It needs [mediamtx](https://github.com/bluenviron/mediamtx/releases) and ffmpeg, and listens only on 127.0.0.1:8554.
+From the Android emulator, use host `10.0.2.2`, port `8554`, user `admin` and the password written in `tools/fake-cameras/mediamtx.yml`.
+From the iPhone Simulator, use host `127.0.0.1` instead.
+
+```bash
+tools/fake-cameras/start.sh /path/to/mediamtx
+```

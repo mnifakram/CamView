@@ -24,7 +24,7 @@ jobs:
       run:
         working-directory: android
     env:
-      # Signing secrets are set in the repository settings; see "Building on GitHub" in the README.
+      # Signing secrets are set in the repository settings; see "Building the TV app on GitHub" in the README.
       RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
       RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
       RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
