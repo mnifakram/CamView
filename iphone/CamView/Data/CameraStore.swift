@@ -1,15 +1,15 @@
 import Foundation
 import os
 
-/// The saved cameras and their groups. Cameras are kept in display order: group by group, then the
+/// The saved cameras, their groups and the NVRs. Cameras are kept in display order: group by group, then the
 /// cameras in no group. Saved atomically to the app's private storage, so a crash or a phone
 /// running out of battery while saving cannot corrupt it.
 @MainActor
 final class CameraStore: ObservableObject {
-    @Published private(set) var cameras: [Camera] = []
-    @Published private(set) var groups: [CameraGroup] = []
+    /// Everything saved. A change is published once, whatever it touches.
+    @Published private(set) var data = CameraData()
     /// Passwords that could not be decrypted during the load (for example after restoring a backup
-    /// on a new phone); those cameras need their password typed again.
+    /// on a new phone); those cameras and NVRs need their password typed again.
     @Published private(set) var lostPasswords = 0
     /// Set when saving failed, for the UI to show; cleared by the UI.
     @Published var saveError: String?
@@ -30,11 +30,17 @@ final class CameraStore: ObservableObject {
         return CameraStore(fileURL: dir.appendingPathComponent("cameras.json"), secrets: try KeychainSecretBox())
     }
 
+    var cameras: [Camera] { data.cameras }
+    var groups: [CameraGroup] { data.groups }
+    var nvrs: [Nvr] { data.nvrs }
+
     var liveViewCameras: [Camera] { camerasForLiveView(cameras, groups) }
 
     func camera(_ id: String) -> Camera? { cameras.first { $0.id == id } }
 
     func group(_ id: String?) -> CameraGroup? { id.flatMap { id in groups.first { $0.id == id } } }
+
+    func nvr(_ id: String?) -> Nvr? { id.flatMap { id in nvrs.first { $0.id == id } } }
 
     /// The cameras of `groupId` (nil: cameras in no group), in order.
     func cameras(in groupId: String?) -> [Camera] { cameras.filter { $0.groupId == groupId } }
@@ -154,10 +160,18 @@ final class CameraStore: ObservableObject {
         )
     }
 
+    /// Saves `nvr` and updates its cameras; see `CameraData.saving`.
+    func saveNvr(_ nvr: Nvr, shownChannels: Set<Int>, newChannelsGroup: ChannelGroup, combine: Bool) {
+        write(data.saving(nvr, shownChannels: shownChannels, newChannelsGroup: newChannelsGroup, combine: combine))
+    }
+
+    /// Deletes the NVR and its cameras.
+    func deleteNvr(_ id: String) { write(data.deletingNvr(id)) }
+
     private func load() {
-        let data: Data
+        let file: Data
         do {
-            data = try Data(contentsOf: fileURL)
+            file = try Data(contentsOf: fileURL)
         } catch CocoaError.fileReadNoSuchFile {
             return
         } catch {
@@ -165,11 +179,10 @@ final class CameraStore: ObservableObject {
             return
         }
         do {
-            let result = try CameraCodec.decode(data, secrets: secrets)
+            let result = try CameraCodec.decode(file, secrets: secrets)
             lostPasswords = result.undecryptablePasswords
-            groups = result.groups
-            cameras = orderByGroup(result.cameras, result.groups)
-            if result.hasPlainTextPasswords || result.isOlderVersion { write(cameras, groups) }
+            data = result.data
+            if result.needsRewrite { write(result.data) }
         } catch {
             // Keep the unreadable file aside instead of overwriting it on the next save.
             log.error("Camera list is corrupt; keeping a copy and starting empty")
@@ -179,18 +192,16 @@ final class CameraStore: ObservableObject {
         }
     }
 
-    /// Saves with the cameras kept in group order, so the list, the file and the live view agree.
+    /// Saves with the cameras kept in group order and connected to their NVR, so the list, the file and the live view agree.
     private func save(_ newCameras: [Camera], _ newGroups: [CameraGroup]? = nil) {
-        let groups = newGroups ?? self.groups
-        write(orderByGroup(newCameras, groups), groups)
+        write(CameraData(cameras: newCameras, groups: newGroups ?? groups, nvrs: nvrs).normalized())
     }
 
-    private func write(_ newCameras: [Camera], _ newGroups: [CameraGroup]) {
+    private func write(_ newData: CameraData) {
         do {
-            let data = try CameraCodec.encode(cameras: newCameras, groups: newGroups, secrets: secrets)
-            try data.write(to: fileURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
-            cameras = newCameras
-            groups = newGroups
+            let file = try CameraCodec.encode(newData, secrets: secrets)
+            try file.write(to: fileURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+            data = newData
         } catch {
             log.error("Could not save the camera list: \(error.localizedDescription, privacy: .public)")
             saveError = "The change could not be saved: \(error.localizedDescription)"

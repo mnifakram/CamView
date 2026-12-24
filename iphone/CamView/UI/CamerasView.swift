@@ -1,11 +1,12 @@
 import SwiftUI
 
-/// The saved cameras, group by group: add, edit, order, group and show or hide them.
+/// The NVRs, then the saved cameras, group by group: add, edit, order, group and show or hide them.
 struct CamerasView: View {
     @ObservedObject var store: CameraStore
     @Environment(\.dismiss) private var dismiss
 
     @State private var editing: CameraEditView.Mode?
+    @State private var editingNvr: NvrEditView.Mode?
     @State private var groupNamePrompt: GroupNamePrompt?
     @State private var groupName = ""
     @State private var pendingDelete: PendingDelete?
@@ -34,14 +35,21 @@ struct CamerasView: View {
             List {
                 if store.lostPasswords > 0 {
                     Section {
-                        Label("\(store.lostPasswords) saved password\(store.lostPasswords == 1 ? "" : "s") could not be read on this phone. Edit those cameras and type the password again.", systemImage: "key.slash")
+                        Label("\(store.lostPasswords) saved password\(store.lostPasswords == 1 ? "" : "s") could not be read on this phone. Edit those cameras or NVRs and type the password again.", systemImage: "key.slash")
                             .font(.footnote)
                     }
                 }
-                if store.cameras.isEmpty && store.groups.isEmpty {
+                if store.cameras.isEmpty && store.groups.isEmpty && store.nvrs.isEmpty {
                     Section {
-                        Text("Start with a group, such as Administration or Warehouse, then add its cameras. They are named after the group: Administration 1, Administration 2…")
+                        Text("Add an NVR to get all of its cameras at once. For single cameras, start with a group, such as Administration or Warehouse. They are named after the group: Administration 1, Administration 2…")
                             .foregroundStyle(.secondary)
+                        Button { editingNvr = .add(groupId: nil) } label: { Label("Add NVR", systemImage: "plus") }
+                    }
+                }
+                if !store.nvrs.isEmpty {
+                    Section("NVRs") {
+                        ForEach(store.nvrs) { nvrRow($0) }
+                        Button { editingNvr = .add(groupId: nil) } label: { Label("Add NVR", systemImage: "plus") }
                     }
                 }
                 ForEach(Array(store.groups.enumerated()), id: \.element.id) { position, group in
@@ -63,6 +71,7 @@ struct CamerasView: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } }
                 ToolbarItem(placement: .primaryAction) {
                     Menu {
+                        Button { editingNvr = .add(groupId: nil) } label: { Label("Add NVR", systemImage: "server.rack") }
                         Button { startGroupPrompt(nil) } label: { Label("Add group", systemImage: "folder.badge.plus") }
                         Button { editing = .add(groupId: store.groups.last?.id) } label: { Label("Add camera", systemImage: "video.badge.plus") }
                     } label: {
@@ -72,6 +81,7 @@ struct CamerasView: View {
                 }
             }
             .sheet(item: $editing) { mode in CameraEditView(store: store, mode: mode) }
+            .sheet(item: $editingNvr) { mode in NvrEditView(store: store, mode: mode) }
             .alert(groupNamePrompt?.group == nil ? "New group" : "Rename group", isPresented: Binding(get: { groupNamePrompt != nil }, set: { if !$0 { groupNamePrompt = nil } })) {
                 TextField("Administration", text: $groupName)
                     .textInputAutocapitalization(.words)
@@ -98,6 +108,27 @@ struct CamerasView: View {
 
     // MARK: - Rows
 
+    /// An NVR: its row opens the form with its address, login and channels.
+    private func nvrRow(_ nvr: Nvr) -> some View {
+        let cameras = store.data.cameras(ofNvr: nvr.id)
+        let shown = cameras.filter { !$0.hiddenFromLive }.count
+        return Button { editingNvr = .edit(nvr) } label: {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(nvr.name).foregroundStyle(.primary)
+                    Text("\(nvr.brand.shortLabel) · \(nvr.address) · \(cameras.count) camera\(cameras.count == 1 ? "" : "s"), \(shown) shown")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                Spacer()
+                Image(systemName: "chevron.forward").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
     private func groupSection(_ group: CameraGroup, position: Int) -> some View {
         Section {
             let cameras = store.cameras(in: group.id)
@@ -113,6 +144,7 @@ struct CamerasView: View {
                 Spacer()
                 liveToggle(isShown: !group.hiddenFromLive, name: group.name) { store.setGroupHidden(group.id, !$0) }
                 Menu {
+                    Button { editingNvr = .add(groupId: group.id) } label: { Label("Add the cameras of an NVR", systemImage: "server.rack") }
                     Button { startGroupPrompt(group) } label: { Label("Rename", systemImage: "pencil") }
                     if position > 0 {
                         Button { store.moveGroup(group.id, delta: -1) } label: { Label("Move group up", systemImage: "arrow.up") }
@@ -153,7 +185,7 @@ struct CamerasView: View {
         }
         .contextMenu {
             Button { editing = .edit(camera) } label: { Label("Edit", systemImage: "pencil") }
-            if camera.usesChannel && camera.channel < Camera.maxChannel {
+            if camera.nvrId == nil && camera.usesChannel && camera.channel < Camera.maxChannel {
                 Button { copyToNextChannel(camera) } label: {
                     Label("Copy to channel \(camera.channel + 1) (same address and login)", systemImage: "plus.square.on.square")
                 }

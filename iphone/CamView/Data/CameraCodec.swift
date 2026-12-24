@@ -11,49 +11,93 @@ enum CameraCodecError: Error {
     case notCameraJson
 }
 
-/// Serializes the camera list and the camera groups to JSON, in the same format as the Android TV
+/// Serializes the cameras, their groups and the NVRs to JSON, in the same format as the Android TV
 /// app. The list order is the order inside each group.
 ///
 /// Version 1 let a camera be in several groups (`groups`); it is read as being in the first of them
-/// that still exists. Version 2 stores one `group`.
+/// that still exists. Version 2 stores one `group`. Version 3 adds `nvrs`: a camera with an `nvr` is
+/// a channel of it and has no address or login of its own. In older files, cameras that share an
+/// address and login become an NVR.
 ///
 /// Passwords are stored encrypted (`passwordEnc`). A plain `password` field is also accepted on
 /// load, so a hand-written camera file can be imported; the store re-saves it encrypted.
 enum CameraCodec {
-    static let version = 2
+    static let version = 3
+    /// The first version that stores NVRs.
+    private static let nvrVersion = 3
 
     struct DecodeResult {
-        let cameras: [Camera]
-        let groups: [CameraGroup]
+        let data: CameraData
         let undecryptablePasswords: Int
         /// True when some passwords were stored in plain text and should be re-saved encrypted.
         let hasPlainTextPasswords: Bool
         /// True when the file was written by an older version and should be re-saved in this one.
         let isOlderVersion: Bool
+
+        /// True when the file should be saved again in its current form. Not while a password cannot be
+        /// read: that save would erase it, and it may be readable on the next start.
+        var needsRewrite: Bool { undecryptablePasswords == 0 && (hasPlainTextPasswords || isOlderVersion) }
     }
 
-    static func encode(cameras: [Camera], groups: [CameraGroup], secrets: SecretBox) throws -> Data {
+    static func encode(_ data: CameraData, secrets: SecretBox) throws -> Data {
         var cameraArray: [[String: Any]] = []
-        for camera in cameras {
+        for camera in data.cameras {
             var obj: [String: Any] = [
                 "id": camera.id,
                 "name": camera.name,
-                "brand": camera.brand.rawValue,
-                "host": camera.host,
-                "port": camera.port,
-                "username": camera.username,
                 "channel": camera.channel,
                 "customMainUrl": camera.customMainUrl,
                 "customSubUrl": camera.customSubUrl,
                 "hiddenFromLive": camera.hiddenFromLive,
             ]
             if let group = camera.groupId { obj["group"] = group }
-            if !camera.password.isEmpty { obj["passwordEnc"] = try secrets.encrypt(camera.password) }
+            if let nvrId = camera.nvrId {
+                obj["nvr"] = nvrId
+            } else {
+                try setConnection(of: &obj, camera.brand, camera.host, camera.port, camera.username, camera.password, secrets)
+            }
             cameraArray.append(obj)
         }
-        let groupArray: [[String: Any]] = groups.map { ["id": $0.id, "name": $0.name, "hiddenFromLive": $0.hiddenFromLive] }
-        let root: [String: Any] = ["version": version, "groups": groupArray, "cameras": cameraArray]
+        let groupArray: [[String: Any]] = data.groups.map { ["id": $0.id, "name": $0.name, "hiddenFromLive": $0.hiddenFromLive] }
+        let nvrArray: [[String: Any]] = try data.nvrs.map { nvr in
+            var obj: [String: Any] = ["id": nvr.id, "name": nvr.name, "firstChannel": nvr.firstChannel, "lastChannel": nvr.lastChannel]
+            try setConnection(of: &obj, nvr.brand, nvr.host, nvr.port, nvr.username, nvr.password, secrets)
+            return obj
+        }
+        let root: [String: Any] = ["version": version, "groups": groupArray, "nvrs": nvrArray, "cameras": cameraArray]
         return try JSONSerialization.data(withJSONObject: root, options: [.prettyPrinted, .sortedKeys])
+    }
+
+    private static func setConnection(
+        of obj: inout [String: Any], _ brand: Brand, _ host: String, _ port: Int, _ username: String, _ password: String, _ secrets: SecretBox
+    ) throws {
+        obj["brand"] = brand.rawValue
+        obj["host"] = host
+        obj["port"] = port
+        obj["username"] = username
+        if !password.isEmpty { obj["passwordEnc"] = try secrets.encrypt(password) }
+    }
+
+    /// Reads stored passwords, counting the ones that are lost or were stored in plain text.
+    private struct PasswordReader {
+        let secrets: SecretBox
+        private(set) var undecryptable = 0
+        private(set) var hasPlainText = false
+
+        init(secrets: SecretBox) { self.secrets = secrets }
+
+        mutating func read(_ obj: [String: Any]) -> String {
+            if let enc = obj["passwordEnc"] as? String {
+                guard let password = secrets.decrypt(enc) else {
+                    undecryptable += 1
+                    return ""
+                }
+                return password
+            }
+            let plain = obj["password"] as? String ?? ""
+            if !plain.isEmpty { hasPlainText = true }
+            return plain
+        }
     }
 
     static func decode(_ data: Data, secrets: SecretBox) throws -> DecodeResult {
@@ -63,44 +107,68 @@ enum CameraCodec {
         let groupIds = Set(groups.map(\.id))
         var cameras: [Camera] = []
         var seenIds = Set<String>()
-        var undecryptable = 0
-        var plainText = false
+        var passwords = PasswordReader(secrets: secrets)
+        let nvrs = decodeNvrs(root["nvrs"] as? [Any], &passwords)
         for (i, element) in array.enumerated() {
             guard let obj = element as? [String: Any] else { throw CameraCodecError.notCameraJson }
-            var password = ""
-            if let enc = obj["passwordEnc"] as? String {
-                if let decrypted = secrets.decrypt(enc) { password = decrypted } else { undecryptable += 1 }
-            } else if let plain = obj["password"] as? String, !plain.isEmpty {
-                password = plain
-                plainText = true
-            }
             var id = obj["id"] as? String ?? ""
             if id.isEmpty || seenIds.contains(id) { id = UUID().uuidString }
             seenIds.insert(id)
-            let port = int(obj["port"]).flatMap { (1...65535).contains($0) ? $0 : nil } ?? RtspUrl.defaultPort
-            let channel = min(max(int(obj["channel"]) ?? 1, Camera.minChannel), Camera.maxChannel)
             cameras.append(Camera(
                 id: id,
                 name: obj["name"] as? String ?? "Camera \(i + 1)",
                 brand: Brand.fromId(obj["brand"] as? String),
                 host: obj["host"] as? String ?? "",
-                port: port,
+                port: port(of: obj),
                 username: obj["username"] as? String ?? "",
-                password: password,
-                channel: channel,
+                password: passwords.read(obj),
+                channel: channel(obj["channel"], default: Camera.minChannel),
                 customMainUrl: obj["customMainUrl"] as? String ?? "",
                 customSubUrl: obj["customSubUrl"] as? String ?? "",
                 groupId: decodeGroupId(obj, knownGroupIds: groupIds),
-                hiddenFromLive: obj["hiddenFromLive"] as? Bool ?? false
+                hiddenFromLive: obj["hiddenFromLive"] as? Bool ?? false,
+                nvrId: (obj["nvr"] as? String).flatMap { id in nvrs.contains { $0.id == id } ? id : nil }
             ))
         }
+        let fileVersion = int(root["version"]) ?? 1
+        let saved = CameraData(cameras: cameras, groups: groups, nvrs: nvrs).normalized()
         return DecodeResult(
-            cameras: cameras,
-            groups: groups,
-            undecryptablePasswords: undecryptable,
-            hasPlainTextPasswords: plainText,
-            isOlderVersion: (int(root["version"]) ?? 1) < version
+            data: fileVersion < nvrVersion ? saved.withNvrsFromSharedAddresses() : saved,
+            undecryptablePasswords: passwords.undecryptable,
+            hasPlainTextPasswords: passwords.hasPlainText,
+            isOlderVersion: fileVersion < version
         )
+    }
+
+    private static func port(of obj: [String: Any]) -> Int {
+        int(obj["port"]).flatMap { (1...65535).contains($0) ? $0 : nil } ?? RtspUrl.defaultPort
+    }
+
+    private static func channel(_ value: Any?, default defaultChannel: Int) -> Int {
+        min(max(int(value) ?? defaultChannel, Camera.minChannel), Camera.maxChannel)
+    }
+
+    private static func decodeNvrs(_ array: [Any]?, _ passwords: inout PasswordReader) -> [Nvr] {
+        var nvrs: [Nvr] = []
+        for element in array ?? [] {
+            guard let obj = element as? [String: Any], let id = obj["id"] as? String, !id.isEmpty,
+                  !nvrs.contains(where: { $0.id == id }) else { continue }
+            let brand = Brand.fromId(obj["brand"] as? String)
+            let name = (obj["name"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            let firstChannel = channel(obj["firstChannel"], default: Camera.minChannel)
+            nvrs.append(Nvr(
+                id: id,
+                name: name.isEmpty ? CameraData.nextNvrName(brand: brand, nvrs: nvrs) : name,
+                brand: brand,
+                host: obj["host"] as? String ?? "",
+                port: port(of: obj),
+                username: obj["username"] as? String ?? "",
+                password: passwords.read(obj),
+                firstChannel: firstChannel,
+                lastChannel: max(firstChannel, channel(obj["lastChannel"], default: Nvr.defaultLastChannel))
+            ))
+        }
+        return nvrs
     }
 
     private static func decodeGroups(_ array: [Any]?) -> [CameraGroup] {

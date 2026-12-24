@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The login of a camera or NVR; see ConnectionFields. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical">
+
+    <TextView style="@style/FieldLabel" android:labelFor="@+id/username" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/field_username" />
+    <EditText
+        android:id="@+id/username"
+        style="@style/Field"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:importantForAutofill="no"
+        android:inputType="textVisiblePassword" />
+
+    <TextView style="@style/FieldLabel" android:labelFor="@+id/password" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/field_password" />
+    <EditText
+        android:id="@+id/password"
+        style="@style/Field"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:importantForAutofill="no"
+        android:inputType="textPassword" />
+    <CheckBox
+        android:id="@+id/show_password"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:text="@string/field_show_password"
+        android:textColor="@color/text_secondary"
+        android:textSize="15sp" />
+</LinearLayout>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A channel of an NVR: OK switches it on or off. -->
+<CheckBox xmlns:android="http://schemas.android.com/apk/res/android"
+    style="@style/TvButton"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginBottom="8dp"
+    android:button="@null"
+    android:drawableEnd="@drawable/live_toggle"
+    android:drawablePadding="12dp"
+    android:ellipsize="end"
+    android:maxLines="1" />

@@ -18,12 +18,14 @@ struct LiveView: View {
         case cameras
         case settings
         case edit(Camera)
+        case addNvr
 
         var id: String {
             switch self {
             case .cameras: "cameras"
             case .settings: "settings"
             case .edit(let camera): "edit-\(camera.id)"
+            case .addNvr: "add-nvr"
             }
         }
     }
@@ -69,6 +71,7 @@ struct LiveView: View {
             case .cameras: CamerasView(store: store)
             case .settings: SettingsView(settings: settings)
             case .edit(let camera): CameraEditView(store: store, mode: .edit(camera))
+            case .addNvr: NvrEditView(store: store, mode: .add(groupId: nil))
             }
         }
         .onAppear(perform: updateActive)
@@ -177,8 +180,9 @@ struct LiveView: View {
     private var emptyContent: some View {
         if store.cameras.isEmpty {
             emptyState(title: "No cameras yet",
-                       body: "Add a group, such as Administration, then your Reolink, Dahua, Hikvision or any RTSP camera to start watching.",
-                       action: "Add camera") { sheet = .cameras }
+                       body: "Add your NVR to get all of its cameras at once, or add Reolink, Dahua, Hikvision and other RTSP cameras one by one.",
+                       action: "Add NVR", perform: { sheet = .addNvr },
+                       secondAction: "Add cameras one by one", performSecond: { sheet = .cameras })
         } else {
             emptyState(title: "Nothing to show here",
                        body: "The groups shown have no cameras, or their cameras were removed from the live view.",
@@ -186,13 +190,15 @@ struct LiveView: View {
         }
     }
 
-    private func emptyState(title: String, body: String, action: String, perform: @escaping () -> Void) -> some View {
+    private func emptyState(title: String, body: String, action: String, perform: @escaping () -> Void,
+                            secondAction: String? = nil, performSecond: @escaping () -> Void = {}) -> some View {
         VStack(spacing: 12) {
             Image(systemName: "video.badge.plus").font(.largeTitle).foregroundStyle(.secondary)
             Text(title).font(.title3.weight(.semibold))
             Text(body).font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true).frame(maxWidth: 420)
             Button(action, action: perform).buttonStyle(.borderedProminent)
+            if let secondAction { Button(secondAction, action: performSecond) }
         }
         .padding(24)
     }

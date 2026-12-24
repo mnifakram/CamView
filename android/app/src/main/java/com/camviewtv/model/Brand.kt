@@ -10,22 +10,22 @@ import java.util.Locale
  *
  * Channel numbers are 1-based, matching what the vendors show in their apps and NVR menus.
  */
-enum class Brand(val id: String, @StringRes val labelRes: Int) {
+enum class Brand(val id: String, @StringRes val labelRes: Int, val shortName: String) {
     /** Reolink cameras, NVRs and Home Hubs: `/Preview_01_main`, `/Preview_01_sub`. */
-    REOLINK("reolink", R.string.brand_reolink),
+    REOLINK("reolink", R.string.brand_reolink, "Reolink"),
 
     /**
      * Dahua and its OEMs (Amcrest, Lorex, ...):
      * `/cam/realmonitor?channel=1&subtype=0|1&unicast=true&proto=Onvif`. The last two parameters
      * select Dahua's standard (ONVIF) RTSP mode; some Dahua NVRs refuse the plain form.
      */
-    DAHUA("dahua", R.string.brand_dahua),
+    DAHUA("dahua", R.string.brand_dahua, "Dahua"),
 
     /** Hikvision and its OEMs: `/Streaming/Channels/101` (main) and `/102` (sub). */
-    HIKVISION("hikvision", R.string.brand_hikvision),
+    HIKVISION("hikvision", R.string.brand_hikvision, "Hikvision"),
 
     /** Anything else: the user types the stream URLs. */
-    CUSTOM("custom", R.string.brand_custom);
+    CUSTOM("custom", R.string.brand_custom, "RTSP");
 
     /** Path (with query) of the stream, or null when the brand has no preset. */
     fun streamPath(kind: StreamKind, channel: Int): String? = when (this) {

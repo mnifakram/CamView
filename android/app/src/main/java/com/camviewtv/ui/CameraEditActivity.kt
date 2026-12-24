@@ -2,14 +2,11 @@ package com.camviewtv.ui
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.Intent
 import android.os.Bundle
 import android.text.Editable
-import android.text.InputType
 import android.text.TextWatcher
-import android.text.method.DigitsKeyListener
 import android.view.View
-import android.view.inputmethod.InputMethodManager
-import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.TextView
@@ -19,15 +16,15 @@ import com.camviewtv.data.CameraRepository
 import com.camviewtv.model.Brand
 import com.camviewtv.model.Camera
 import com.camviewtv.model.CameraGroup
-import com.camviewtv.model.HostAddress
 import com.camviewtv.model.RtspUrl
 import com.camviewtv.model.StreamKind
 import com.camviewtv.player.CameraPlayer
-import java.util.Locale
+import com.camviewtv.ui.ConnectionFields.Companion.asciiNumber
 
 /**
  * Adds or edits one camera, with a live preview to check the address and password before saving.
- * A new camera is added to the group given by [EXTRA_GROUP_ID] and named after it.
+ * A new camera is added to the group given by [EXTRA_GROUP_ID] and named after it. A channel of an
+ * NVR only has its name and channel here: its address and login are edited on the NVR.
  */
 class CameraEditActivity : Activity() {
 
@@ -38,12 +35,8 @@ class CameraEditActivity : Activity() {
     private lateinit var brandButton: TextView
     private lateinit var brandHelp: TextView
     private lateinit var presetFields: View
-    private lateinit var host: EditText
-    private lateinit var hostIsName: CheckBox
-    private lateinit var port: EditText
+    private lateinit var connection: ConnectionFields
     private lateinit var channel: EditText
-    private lateinit var username: EditText
-    private lateinit var password: EditText
     private lateinit var mainUrlLabel: TextView
     private lateinit var mainUrl: EditText
     private lateinit var subUrlLabel: TextView
@@ -70,12 +63,8 @@ class CameraEditActivity : Activity() {
         brandButton = findViewById(R.id.brand)
         brandHelp = findViewById(R.id.brand_help)
         presetFields = findViewById(R.id.preset_fields)
-        host = findViewById(R.id.host)
-        hostIsName = findViewById(R.id.host_is_name)
-        port = findViewById(R.id.port)
+        connection = ConnectionFields(this)
         channel = findViewById(R.id.channel)
-        username = findViewById(R.id.username)
-        password = findViewById(R.id.password)
         mainUrlLabel = findViewById(R.id.main_url_label)
         mainUrl = findViewById(R.id.main_url)
         subUrlLabel = findViewById(R.id.sub_url_label)
@@ -96,17 +85,9 @@ class CameraEditActivity : Activity() {
 
         if (savedInstanceState == null) fill(existing) else brand = Brand.fromId(savedInstanceState.getString(STATE_BRAND))
         applyBrand()
-
-        // Set before the saved state is restored, so a restored tick switches the keyboard too.
-        hostIsName.setOnCheckedChangeListener { _, isName -> applyHostKeyboard(isName) }
-        applyHostKeyboard(hostIsName.isChecked)
+        applyNvr()
 
         brandButton.setOnClickListener { chooseBrand() }
-        findViewById<CheckBox>(R.id.show_password).setOnCheckedChangeListener { _, checked ->
-            password.inputType = InputType.TYPE_CLASS_TEXT or
-                if (checked) InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD else InputType.TYPE_TEXT_VARIATION_PASSWORD
-            password.setSelection(password.text.length)
-        }
         findViewById<View>(R.id.test_main).setOnClickListener { preview(StreamKind.MAIN) }
         findViewById<View>(R.id.test_sub).setOnClickListener { preview(StreamKind.SUB) }
         findViewById<View>(R.id.save).setOnClickListener { save() }
@@ -118,7 +99,8 @@ class CameraEditActivity : Activity() {
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
             override fun afterTextChanged(s: Editable?) = updateResolved()
         }
-        listOf(host, port, channel, username, password, mainUrl, subUrl).forEach { it.addTextChangedListener(watcher) }
+        listOf(connection.host, connection.port, channel, connection.username, connection.password, mainUrl, subUrl)
+            .forEach { it.addTextChangedListener(watcher) }
 
         // Keep the preview at 16:9 whatever the screen density.
         previewContainer.post {
@@ -142,19 +124,14 @@ class CameraEditActivity : Activity() {
         if (camera == null) {
             name.setText(defaultName())
             name.setSelection(name.text.length)
-            port.setText(asciiNumber(RtspUrl.DEFAULT_PORT))
+            connection.fillForNewDevice()
             channel.setText(asciiNumber(1))
-            username.setText(DEFAULT_USERNAME)
             return
         }
         brand = camera.brand
         name.setText(camera.name)
-        host.setText(camera.host)
-        hostIsName.isChecked = HostAddress.needsLetters(camera.host)
-        port.setText(asciiNumber(camera.port))
+        connection.fill(camera.host, camera.port, camera.username, camera.password)
         channel.setText(asciiNumber(camera.channel))
-        username.setText(camera.username)
-        password.setText(camera.password)
         mainUrl.setText(camera.customMainUrl)
         subUrl.setText(camera.customSubUrl)
     }
@@ -188,22 +165,22 @@ class CameraEditActivity : Activity() {
         subUrlLabel.setText(if (custom) R.string.field_sub_url else R.string.field_sub_url_override)
     }
 
-    /**
-     * The address field takes an IP address on the number pad (digits and dots only), or a host name
-     * on the letter keyboard when the host name box is ticked.
-     */
-    private fun applyHostKeyboard(isName: Boolean) {
-        // Changing the input type in code switches a text field to a monospace font; keep the form's own.
-        val typeface = host.typeface
-        if (isName) {
-            host.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
-        } else {
-            host.keyListener = DigitsKeyListener.getInstance(IP_ADDRESS_CHARACTERS)
-            host.setRawInputType(InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL)
+    /** For a channel of an NVR, shows a link to the NVR in place of the address and login. */
+    private fun applyNvr() {
+        val nvr = repository.findNvr(existing?.nvrId)
+        val ownConnection = if (nvr == null) View.VISIBLE else View.GONE
+        listOf(R.id.brand_fields, R.id.host_fields, R.id.port_fields, R.id.login_fields, R.id.url_fields).forEach {
+            findViewById<View>(it).visibility = ownConnection
         }
-        host.typeface = typeface
-        // An open keyboard only changes layout when the input restarts.
-        if (host.hasFocus()) getSystemService(InputMethodManager::class.java)?.restartInput(host)
+        findViewById<View>(R.id.nvr_fields).visibility = if (nvr == null) View.GONE else View.VISIBLE
+        if (nvr == null) return
+        val editNvr = findViewById<TextView>(R.id.edit_nvr)
+        editNvr.text = getString(R.string.row_separator, nvr.name, nvrAddress(nvr))
+        editNvr.setOnClickListener {
+            startActivity(Intent(this, NvrEditActivity::class.java).putExtra(NvrEditActivity.EXTRA_NVR_ID, nvr.id))
+            // The NVR form can change or delete this camera, so this form would be out of date.
+            finish()
+        }
     }
 
     /** Moves credentials typed inside a URL into the username/password fields. */
@@ -211,8 +188,8 @@ class CameraEditActivity : Activity() {
         val parsed = RtspUrl.parse(field.text.toString())
         if (parsed.username.isEmpty() && parsed.password.isEmpty()) return
         field.setText(parsed.url)
-        username.setText(parsed.username)
-        password.setText(parsed.password)
+        connection.username.setText(parsed.username)
+        connection.password.setText(parsed.password)
     }
 
     /** Builds a camera from the form, or returns null and flags the first invalid field. */
@@ -226,19 +203,18 @@ class CameraEditActivity : Activity() {
             if (firstError == null) firstError = field
         }
 
-        val hostText = host.text.toString().trim()
+        val hostText = connection.hostText
         val mainText = mainUrl.text.toString().trim()
         val subText = subUrl.text.toString().trim()
-        val portValue = port.text.toString().toIntOrNull()
         val channelValue = channel.text.toString().toIntOrNull()
 
         if (validate) {
             if (custom) {
                 if (mainText.isEmpty() && subText.isEmpty()) error(mainUrl, R.string.error_need_url)
             } else {
-                if (hostText.isEmpty() && mainText.isEmpty()) error(host, R.string.error_required)
-                if (hostText.isNotEmpty() && !hostIsName.isChecked && !HostAddress.isIpv4(hostText)) error(host, R.string.error_ip)
-                if (portValue == null || portValue !in 1..65535) error(port, R.string.error_port)
+                if (hostText.isEmpty() && mainText.isEmpty()) error(connection.host, R.string.error_required)
+                connection.hostError()?.let { error(connection.host, it) }
+                if (connection.portNumber == null) error(connection.port, R.string.error_port)
                 if (channelValue == null || channelValue !in Camera.MIN_CHANNEL..Camera.MAX_CHANNEL) error(channel, R.string.error_channel)
             }
             if (mainText.isNotEmpty() && !RtspUrl.isRtsp(mainText)) error(mainUrl, R.string.error_url)
@@ -254,10 +230,10 @@ class CameraEditActivity : Activity() {
             name = name.text.toString().trim().ifEmpty { existing?.name ?: defaultName() },
             brand = brand,
             host = if (custom) "" else hostText,
-            port = portValue?.takeIf { it in 1..65535 } ?: RtspUrl.DEFAULT_PORT,
+            port = connection.portNumber ?: RtspUrl.DEFAULT_PORT,
             channel = channelValue?.coerceIn(Camera.MIN_CHANNEL, Camera.MAX_CHANNEL) ?: 1,
-            username = username.text.toString().trim(),
-            password = password.text.toString(),
+            username = connection.usernameText,
+            password = connection.passwordText,
             customMainUrl = mainText,
             customSubUrl = subText,
         )
@@ -279,11 +255,11 @@ class CameraEditActivity : Activity() {
         return Camera(
             name = "",
             brand = brand,
-            host = if (custom) "" else host.text.toString().trim(),
-            port = port.text.toString().toIntOrNull()?.takeIf { it in 1..65535 } ?: RtspUrl.DEFAULT_PORT,
+            host = if (custom) "" else connection.hostText,
+            port = connection.portNumber ?: RtspUrl.DEFAULT_PORT,
             channel = channel.text.toString().toIntOrNull()?.coerceIn(Camera.MIN_CHANNEL, Camera.MAX_CHANNEL) ?: 1,
-            username = username.text.toString().trim(),
-            password = password.text.toString(),
+            username = connection.usernameText,
+            password = connection.passwordText,
             customMainUrl = RtspUrl.parse(mainUrl.text.toString()).url,
             customSubUrl = RtspUrl.parse(subUrl.text.toString()).url,
         )
@@ -335,19 +311,11 @@ class CameraEditActivity : Activity() {
     private fun defaultName(): String =
         repository.nextCameraName(newCameraGroup?.id) { getString(R.string.default_camera_name, it) }
 
-    /** Ports and channels are technical values: always ASCII digits, whatever the TV's language. */
-    private fun asciiNumber(value: Int) = String.format(Locale.ROOT, "%d", value)
-
     companion object {
         const val EXTRA_CAMERA_ID = "camera_id"
 
         /** For a new camera: the id of the group to add it to. */
         const val EXTRA_GROUP_ID = "group_id"
         private const val STATE_BRAND = "brand"
-
-        private const val IP_ADDRESS_CHARACTERS = "0123456789."
-
-        /** The factory account name on Reolink, Dahua and Hikvision devices. */
-        private const val DEFAULT_USERNAME = "admin"
     }
 }

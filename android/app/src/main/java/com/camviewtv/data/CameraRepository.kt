@@ -4,16 +4,18 @@ import android.content.Context
 import android.util.AtomicFile
 import android.util.Log
 import com.camviewtv.model.Camera
+import com.camviewtv.model.CameraData
 import com.camviewtv.model.CameraGroup
 import com.camviewtv.model.CameraNaming
-import com.camviewtv.model.orderByGroup
+import com.camviewtv.model.ChannelGroup
+import com.camviewtv.model.Nvr
 import org.json.JSONException
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
 
 /**
- * The saved cameras and their groups. Cameras are kept in display order: group by group, then the
+ * The saved cameras, their groups and the NVRs. Cameras are kept in display order: group by group, then the
  * cameras in no group. Persisted to app-private storage with [AtomicFile] so a
  * power cut while saving (common when a TV is switched off at the wall) can never corrupt it.
  *
@@ -24,23 +26,26 @@ class CameraRepository private constructor(
     private val secrets: SecretBox,
 ) {
 
-    private class Contents(val cameras: List<Camera>, val groups: List<CameraGroup>)
-
-    private var cache: Contents? = null
+    private var cache: CameraData? = null
 
     /** Number of passwords that could not be decrypted during the last load (user must re-enter). */
     var lostPasswords: Int = 0
         private set
 
-    fun cameras(): List<Camera> = contents().cameras
+    fun cameras(): List<Camera> = data().cameras
 
-    fun groups(): List<CameraGroup> = contents().groups
+    fun groups(): List<CameraGroup> = data().groups
 
-    private fun contents(): Contents = cache ?: load().also { cache = it }
+    fun nvrs(): List<Nvr> = data().nvrs
+
+    /** Everything saved, to preview the effect of a change. */
+    fun data(): CameraData = cache ?: load().also { cache = it }
 
     fun find(id: String): Camera? = cameras().firstOrNull { it.id == id }
 
     fun findGroup(id: String?): CameraGroup? = id?.let { groupId -> groups().firstOrNull { it.id == groupId } }
+
+    fun findNvr(id: String?): Nvr? = id?.let { nvrId -> nvrs().firstOrNull { it.id == nvrId } }
 
     /** The cameras of [groupId] (null: cameras in no group), in order. */
     fun camerasIn(groupId: String?): List<Camera> = cameras().filter { it.groupId == groupId }
@@ -153,6 +158,13 @@ class CameraRepository private constructor(
         groups().filterNot { it.id == id },
     )
 
+    /** Saves [nvr] and updates its cameras; see [CameraData.withNvr]. */
+    fun saveNvr(nvr: Nvr, shownChannels: Set<Int>, newChannelsGroup: ChannelGroup, combine: Boolean) =
+        write(data().withNvr(nvr, shownChannels, newChannelsGroup, combine))
+
+    /** Deletes the NVR and its cameras. */
+    fun deleteNvr(id: String) = write(data().withoutNvr(id))
+
     /**
      * Carries over the live-view choice of older versions, which showed only the [selectedGroupIds]:
      * the other groups, and cameras in no group, are hidden instead.
@@ -168,8 +180,8 @@ class CameraRepository private constructor(
     private fun updateCamera(id: String, change: (Camera) -> Camera) =
         save(cameras().map { if (it.id == id) change(it) else it })
 
-    private fun load(): Contents {
-        val empty = Contents(emptyList(), emptyList())
+    private fun load(): CameraData {
+        val empty = CameraData()
         val text = try {
             file.readFully().toString(Charsets.UTF_8)
         } catch (e: FileNotFoundException) {
@@ -181,9 +193,8 @@ class CameraRepository private constructor(
         return try {
             val result = CameraCodec.decode(text, secrets)
             lostPasswords = result.undecryptablePasswords
-            val contents = Contents(orderByGroup(result.cameras, result.groups), result.groups)
-            if (result.hasPlainTextPasswords || result.isOlderVersion) write(contents)
-            contents
+            if (result.needsRewrite) write(result.data)
+            result.data
         } catch (e: JSONException) {
             // Keep the unreadable file aside instead of overwriting it on the next save.
             Log.e(TAG, "Camera list is corrupt; keeping a copy and starting empty", e)
@@ -192,17 +203,17 @@ class CameraRepository private constructor(
         }
     }
 
-    /** Saves with the cameras kept in group order, so the list, the file and the live view agree. */
+    /** Saves with the cameras kept in group order and connected to their NVR, so the list, the file and the live view agree. */
     private fun save(cameras: List<Camera>, groups: List<CameraGroup> = groups()) =
-        write(Contents(orderByGroup(cameras, groups), groups))
+        write(CameraData(cameras, groups, nvrs()).normalized())
 
-    private fun write(contents: Contents) {
-        val bytes = CameraCodec.encode(contents.cameras, contents.groups, secrets).toByteArray(Charsets.UTF_8)
+    private fun write(data: CameraData) {
+        val bytes = CameraCodec.encode(data, secrets).toByteArray(Charsets.UTF_8)
         val stream = file.startWrite()
         try {
             stream.write(bytes)
             file.finishWrite(stream)
-            cache = contents
+            cache = data
         } catch (e: IOException) {
             file.failWrite(stream)
             throw e

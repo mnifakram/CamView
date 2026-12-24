@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// Adds or edits one camera, with a preview of its streams before saving.
+/// Adds or edits one camera, with a preview of its streams before saving. A channel of an NVR only has
+/// its name, group and channel here: its address and login are edited on the NVR.
 struct CameraEditView: View {
     enum Mode: Identifiable {
         case add(groupId: String?)
@@ -23,9 +24,9 @@ struct CameraEditView: View {
     @State private var camera: Camera
     @State private var portText: String
     @State private var hostIsName: Bool
-    @State private var showPassword = false
     @State private var attemptedSave = false
     @State private var preview: CameraPlayer?
+    @State private var editedNvr: Nvr?
     /// The automatic name this camera started with; it follows the group while unchanged.
     private let automaticName: String?
 
@@ -59,8 +60,10 @@ struct CameraEditView: View {
                 Section {
                     TextField("Name", text: $camera.name)
                         .textInputAutocapitalization(.words)
-                    Picker("Brand", selection: $camera.brand) {
-                        ForEach(Brand.allCases) { Text($0.label).tag($0) }
+                    if nvr == nil {
+                        Picker("Brand", selection: $camera.brand) {
+                            ForEach(Brand.allCases) { Text($0.label).tag($0) }
+                        }
                     }
                     if !store.groups.isEmpty {
                         Picker("Group", selection: groupBinding) {
@@ -69,66 +72,12 @@ struct CameraEditView: View {
                         }
                     }
                 } footer: {
-                    Text(camera.brand.help)
+                    if nvr == nil { Text(camera.brand.help) }
                 }
-                if camera.brand != .custom {
-                    Section {
-                        TextField(hostIsName ? "camera.example.com" : "192.168.1.64", text: $camera.host)
-                            .keyboardType(hostIsName ? .URL : .decimalPad)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                            .textContentType(.URL)
-                        Toggle("The address is a host name (for example DDNS)", isOn: $hostIsName)
-                            .font(.footnote)
-                        LabeledContent("RTSP port") {
-                            TextField("554", text: $portText)
-                                .keyboardType(.numberPad)
-                                .multilineTextAlignment(.trailing)
-                        }
-                        Stepper(value: $camera.channel, in: Camera.minChannel...Camera.maxChannel) {
-                            LabeledContent("Channel", value: String(camera.channel))
-                        }
-                    } header: {
-                        Text("IP address or host name")
-                    } footer: {
-                        if let error = hostError { Text(error).foregroundStyle(.red) }
-                        else if let error = portError { Text(error).foregroundStyle(.red) }
-                    }
-                }
-                Section("Login") {
-                    TextField("Username", text: $camera.username)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .textContentType(.username)
-                    HStack {
-                        Group {
-                            if showPassword {
-                                TextField("Password", text: $camera.password)
-                            } else {
-                                SecureField("Password", text: $camera.password)
-                            }
-                        }
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .textContentType(.password)
-                        Button { showPassword.toggle() } label: {
-                            Image(systemName: showPassword ? "eye.slash" : "eye").foregroundStyle(.secondary)
-                        }
-                        .buttonStyle(.borderless)
-                        .accessibilityLabel(showPassword ? "Hide password" : "Show password")
-                    }
-                }
-                Section {
-                    urlField(camera.brand == .custom ? "Main stream URL" : "Custom main stream URL (optional)", text: $camera.customMainUrl)
-                    urlField(camera.brand == .custom ? "Sub stream URL (optional)" : "Custom sub stream URL (optional)", text: $camera.customSubUrl)
-                } header: {
-                    Text(camera.brand == .custom ? "Stream URLs" : "Advanced")
-                } footer: {
-                    VStack(alignment: .leading, spacing: 4) {
-                        if let error = urlError { Text(error).foregroundStyle(.red) }
-                        if camera.brand != .custom { Text("A custom URL overrides the preset.") }
-                        Text("Main: \(resolved(.main))\nSub: \(resolved(.sub))").font(.caption.monospaced())
-                    }
+                if let nvr {
+                    nvrSection(nvr)
+                } else {
+                    connectionSections
                 }
             }
             .navigationTitle(isNew ? (store.group(camera.groupId).map { "Add camera to \($0.name)" } ?? "Add camera") : "Edit camera")
@@ -137,41 +86,97 @@ struct CameraEditView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) { Button("Save", action: save).fontWeight(.semibold) }
-                // The number pads of the address, port and channel fields have no Return key.
-                ToolbarItemGroup(placement: .keyboard) {
-                    Spacer()
-                    Button("Done") {
-                        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
-                    }
-                }
+                KeyboardDoneButton()
             }
             .onChange(of: camera.customMainUrl) { moveCredentialsOut(of: \.customMainUrl, $0) }
             .onChange(of: camera.customSubUrl) { moveCredentialsOut(of: \.customSubUrl, $0) }
-            .onChange(of: camera.host) { host in
-                if HostAddress.needsLetters(host) { hostIsName = true }
-            }
+            .sheet(item: $editedNvr, onDismiss: reloadConnection) { NvrEditView(store: store, mode: .edit($0)) }
             .onDisappear { preview?.release() }
         }
+    }
+
+    /// The NVR this camera is a channel of.
+    private var nvr: Nvr? { store.nvr(camera.nvrId) }
+
+    private func nvrSection(_ nvr: Nvr) -> some View {
+        Section {
+            Button { openNvr(nvr) } label: {
+                LabeledContent("Channel of") {
+                    HStack(spacing: 6) {
+                        VStack(alignment: .trailing, spacing: 2) {
+                            Text(nvr.name)
+                            Text(nvr.address).font(.caption)
+                        }
+                        Image(systemName: "chevron.forward").font(.caption.weight(.semibold))
+                    }
+                }
+            }
+            .foregroundStyle(.primary)
+            .accessibilityLabel("Channel of \(nvr.name), \(nvr.address)")
+            .accessibilityHint("Opens the NVR")
+            channelStepper
+        } footer: {
+            Text("Its address and login are set on the NVR, for all channels at once.")
+        }
+    }
+
+    private var channelStepper: some View {
+        Stepper(value: $camera.channel, in: Camera.minChannel...Camera.maxChannel) {
+            LabeledContent("Channel", value: String(camera.channel))
+        }
+    }
+
+    @ViewBuilder
+    private var connectionSections: some View {
+        if camera.brand != .custom {
+            Section {
+                HostFields(host: $camera.host, isName: $hostIsName)
+                PortField(text: $portText)
+                channelStepper
+            } header: {
+                Text("IP address or host name")
+            } footer: {
+                if let error = hostError ?? portError { Text(error).foregroundStyle(.red) }
+            }
+        }
+        LoginSection(username: $camera.username, password: $camera.password)
+        Section {
+            urlField(camera.brand == .custom ? "Main stream URL" : "Custom main stream URL (optional)", text: $camera.customMainUrl)
+            urlField(camera.brand == .custom ? "Sub stream URL (optional)" : "Custom sub stream URL (optional)", text: $camera.customSubUrl)
+        } header: {
+            Text(camera.brand == .custom ? "Stream URLs" : "Advanced")
+        } footer: {
+            VStack(alignment: .leading, spacing: 4) {
+                if let error = urlError { Text(error).foregroundStyle(.red) }
+                if camera.brand != .custom { Text("A custom URL overrides the preset.") }
+                Text("Main: \(resolved(.main))\nSub: \(resolved(.sub))").font(.caption.monospaced())
+            }
+        }
+    }
+
+    private func openNvr(_ nvr: Nvr) {
+        preview?.release()
+        preview = nil
+        editedNvr = nvr
+    }
+
+    /// Takes over what the NVR form changed. That form can also delete this camera.
+    private func reloadConnection() {
+        guard let saved = store.cameras.first(where: { $0.id == camera.id }) else { return dismiss() }
+        var updated = saved
+        updated.name = camera.name
+        updated.channel = camera.channel
+        updated.groupId = camera.groupId
+        camera = updated
+        portText = String(updated.port)
+        hostIsName = HostAddress.needsLetters(updated.host)
     }
 
     // MARK: - Preview
 
     private var previewSection: some View {
         Section {
-            ZStack {
-                Color.black
-                if let preview {
-                    PreviewTile(player: preview)
-                } else {
-                    Text("Choose a test button to preview the stream here.")
-                        .font(.footnote)
-                        .foregroundStyle(.white.opacity(0.7))
-                        .multilineTextAlignment(.center)
-                        .padding()
-                }
-            }
-            .aspectRatio(16.0 / 9.0, contentMode: .fit)
-            .listRowInsets(EdgeInsets())
+            StreamPreview(player: preview, hint: "Choose a test button to preview the stream here.")
             HStack {
                 Button("Test main stream") { test(.main) }.disabled(!camera.hasStream(.main))
                 Spacer()
@@ -235,7 +240,7 @@ struct CameraEditView: View {
         edited.host = edited.host.trimmingCharacters(in: .whitespaces)
         edited.customMainUrl = edited.customMainUrl.trimmingCharacters(in: .whitespaces)
         edited.customSubUrl = edited.customSubUrl.trimmingCharacters(in: .whitespaces)
-        if edited.brand != .custom, let port = Int(portText), (1...65535).contains(port) { edited.port = port }
+        if edited.brand != .custom, let port = PortField.number(portText) { edited.port = port }
         return edited
     }
 
@@ -246,17 +251,13 @@ struct CameraEditView: View {
     // MARK: - Validation
 
     private var hostError: String? {
-        guard attemptedSave, camera.brand != .custom, camera.customMainUrl.isBlank else { return nil }
-        let host = camera.host.trimmingCharacters(in: .whitespaces)
-        if host.isEmpty { return "Enter the camera or NVR address" }
-        if !hostIsName && !HostAddress.isIpv4(host) { return "Enter an IP address such as 192.168.1.64, or turn on the host name switch" }
-        return nil
+        guard attemptedSave, nvr == nil, camera.brand != .custom, camera.customMainUrl.isBlank else { return nil }
+        return HostFields.error(host: camera.host, isName: hostIsName)
     }
 
     private var portError: String? {
-        guard attemptedSave, camera.brand != .custom else { return nil }
-        guard let port = Int(portText), (1...65535).contains(port) else { return "Enter a port between 1 and 65535" }
-        return nil
+        guard attemptedSave, nvr == nil, camera.brand != .custom else { return nil }
+        return PortField.error(portText)
     }
 
     private var urlError: String? {
@@ -286,38 +287,5 @@ struct CameraEditView: View {
             store.upsert(saved)
         }
         dismiss()
-    }
-}
-
-/// The preview player of the camera form.
-private struct PreviewTile: View {
-    @ObservedObject var player: CameraPlayer
-
-    var body: some View {
-        ZStack {
-            VideoSurface(player: player)
-            if !player.hasPicture || isFailure {
-                Text(statusText)
-                    .font(.footnote)
-                    .foregroundStyle(.white.opacity(0.8))
-                    .multilineTextAlignment(.center)
-                    .padding()
-            }
-        }
-    }
-
-    private var isFailure: Bool {
-        switch player.status {
-        case .retrying, .stopped: true
-        default: false
-        }
-    }
-
-    private var statusText: String {
-        switch player.status {
-        case .connecting, .playing: "Connecting…"
-        case .retrying(let failure, _): "\(failure.message)\nRetrying…"
-        case .stopped(let failure): failure.message
-        }
     }
 }

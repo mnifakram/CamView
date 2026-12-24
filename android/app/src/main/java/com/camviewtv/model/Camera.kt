@@ -25,7 +25,15 @@ data class Camera(
     val groupId: String? = null,
     /** Left out of the live view (still saved, and shown again on request). */
     val hiddenFromLive: Boolean = false,
+    /**
+     * Id of the [Nvr] this camera is a channel of, or null for a camera set up on its own. The
+     * address and login of an NVR channel are copies of the NVR's, kept up to date by [CameraData].
+     */
+    val nvrId: String? = null,
 ) {
+    /** True when the stream is a channel of a brand preset, not a custom URL. */
+    val usesChannel: Boolean get() = brand != Brand.CUSTOM && customMainUrl.isBlank() && customSubUrl.isBlank()
+
     /** Playable URL with credentials, or null if this stream is not configured. */
     fun streamUrl(kind: StreamKind): String? {
         val custom = if (kind == StreamKind.MAIN) customMainUrl else customSubUrl
@@ -49,12 +57,12 @@ data class Camera(
 
     /**
      * A new camera on the next channel of the same device, with the same login, for adding the
-     * cameras of an NVR one after another. Null when the stream does not depend on the channel
-     * (custom URLs) or this is already the last channel.
+     * cameras of a device one after another. Null when the stream does not depend on the channel
+     * (custom URLs), when this is already the last channel, and for the channels of an [Nvr], which
+     * are added on the NVR itself.
      */
     fun forNextChannel(name: String): Camera? {
-        val usesChannel = brand != Brand.CUSTOM && customMainUrl.isBlank() && customSubUrl.isBlank()
-        if (!usesChannel || channel >= MAX_CHANNEL) return null
+        if (nvrId != null || !usesChannel || channel >= MAX_CHANNEL) return null
         return copy(id = UUID.randomUUID().toString(), name = name, channel = channel + 1)
     }
 

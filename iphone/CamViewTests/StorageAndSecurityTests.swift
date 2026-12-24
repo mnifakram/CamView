@@ -21,14 +21,14 @@ final class CameraCodecTests: XCTestCase {
         let group = CameraGroup(id: "g", name: "Yard", hiddenFromLive: true)
         let camera = Camera(id: "c", name: "Yard 1", brand: .dahua, host: "10.0.0.2", port: 5554, username: "admin",
                             password: "s3cret", channel: 7, customSubUrl: "rtsp://10.0.0.2/sub", groupId: "g", hiddenFromLive: true)
-        let data = try CameraCodec.encode(cameras: [camera], groups: [group], secrets: FakeSecretBox())
+        let data = try CameraCodec.encode(CameraData(cameras: [camera], groups: [group]), secrets: FakeSecretBox())
         let text = String(decoding: data, as: UTF8.self)
         XCTAssertFalse(text.contains("\"password\""))
         XCTAssertTrue(text.contains("enc:s3cret"))
 
         let decoded = try CameraCodec.decode(data, secrets: FakeSecretBox())
-        XCTAssertEqual(decoded.cameras, [camera])
-        XCTAssertEqual(decoded.groups, [group])
+        XCTAssertEqual(decoded.data.cameras, [camera])
+        XCTAssertEqual(decoded.data.groups, [group])
         XCTAssertFalse(decoded.isOlderVersion)
         XCTAssertFalse(decoded.hasPlainTextPasswords)
     }
@@ -42,16 +42,52 @@ final class CameraCodecTests: XCTestCase {
          ]}
         """
         let decoded = try CameraCodec.decode(Data(json.utf8), secrets: FakeSecretBox())
-        XCTAssertEqual(decoded.groups.map(\.name), ["Group 1", "Office"])
-        XCTAssertEqual(decoded.cameras[0].groupId, "g2")
-        XCTAssertEqual(decoded.cameras[0].port, 554)
-        XCTAssertEqual(decoded.cameras[0].channel, 1)
-        XCTAssertEqual(decoded.cameras[0].password, "plain")
-        XCTAssertNotEqual(decoded.cameras[1].id, "a", "duplicate ids get a new one")
-        XCTAssertEqual(decoded.cameras[1].brand, .custom)
+        XCTAssertEqual(decoded.data.groups.map(\.name), ["Group 1", "Office"])
+        XCTAssertEqual(decoded.data.cameras[0].groupId, "g2")
+        XCTAssertEqual(decoded.data.cameras[0].port, 554)
+        XCTAssertEqual(decoded.data.cameras[0].channel, 1)
+        XCTAssertEqual(decoded.data.cameras[0].password, "plain")
+        XCTAssertNotEqual(decoded.data.cameras[1].id, "a", "duplicate ids get a new one")
+        XCTAssertEqual(decoded.data.cameras[1].brand, .custom)
         XCTAssertEqual(decoded.undecryptablePasswords, 1)
         XCTAssertTrue(decoded.hasPlainTextPasswords)
         XCTAssertTrue(decoded.isOlderVersion)
+        XCTAssertFalse(decoded.needsRewrite, "saving would erase the password that cannot be read")
+    }
+
+    func testNvrChannelsAreStoredWithoutAnAddressOfTheirOwn() throws {
+        let nvr = Nvr(name: "Shop", brand: .dahua, host: "10.0.0.9", username: "admin", password: "pw", firstChannel: 2, lastChannel: 6)
+        let data = CameraData(cameras: [nvr.camera(channel: 3, name: "Till")], nvrs: [nvr])
+        let file = try CameraCodec.encode(data, secrets: FakeSecretBox())
+        let root = try XCTUnwrap(JSONSerialization.jsonObject(with: file) as? [String: Any])
+        let camera = try XCTUnwrap((root["cameras"] as? [[String: Any]])?.first)
+        XCTAssertNil(camera["host"])
+        XCTAssertNil(camera["username"])
+        XCTAssertNil(camera["passwordEnc"])
+        let decoded = try CameraCodec.decode(file, secrets: FakeSecretBox())
+        XCTAssertEqual(decoded.data, data)
+        XCTAssertFalse(decoded.isOlderVersion)
+    }
+
+    func testOlderFileGetsNvrsForSharedAddresses() throws {
+        func camera(_ id: String, _ channel: Int) -> String {
+            #"{"id":"\#(id)","name":"\#(id)","brand":"reolink","host":"10.0.0.2","username":"admin","passwordEnc":"enc:pw","channel":\#(channel)}"#
+        }
+        let json = #"{"version":2,"cameras":[\#(camera("a", 1)),\#(camera("b", 4))]}"#
+        let decoded = try CameraCodec.decode(Data(json.utf8), secrets: FakeSecretBox())
+        let nvr = try XCTUnwrap(decoded.data.nvrs.first)
+        XCTAssertEqual(decoded.data.nvrs.count, 1)
+        XCTAssertEqual(nvr.password, "pw")
+        XCTAssertEqual(nvr.channels, 1...4)
+        XCTAssertEqual(decoded.data.cameras.map(\.nvrId), [nvr.id, nvr.id])
+        XCTAssertTrue(decoded.isOlderVersion)
+        XCTAssertTrue(decoded.needsRewrite)
+    }
+
+    func testCurrentFileKeepsCamerasThatWereLeftSeparate() throws {
+        let separate = [1, 2].map { Camera(name: "C\($0)", brand: .reolink, host: "h", channel: $0) }
+        let file = try CameraCodec.encode(CameraData(cameras: separate), secrets: FakeSecretBox())
+        XCTAssertTrue(try CameraCodec.decode(file, secrets: FakeSecretBox()).data.nvrs.isEmpty)
     }
 
     func testRejectsJsonThatIsNotACameraList() {
@@ -88,6 +124,18 @@ final class CameraStoreTests: XCTestCase {
         XCTAssertEqual(reloaded.cameras, store.cameras)
         XCTAssertEqual(reloaded.cameras[0].password, "pw")
         XCTAssertEqual(reloaded.groups, store.groups)
+    }
+
+    func testChangingAnNvrAddressIsSavedForEveryChannel() {
+        let store = makeStore()
+        var nvr = Nvr(name: "Shop", brand: .reolink, host: "10.0.0.2", password: "pw", lastChannel: 3)
+        store.saveNvr(nvr, shownChannels: [1, 2, 3], newChannelsGroup: .namedAfterNvr, combine: false)
+        nvr.host = "10.0.0.7"
+        store.saveNvr(nvr, shownChannels: [1, 2, 3], newChannelsGroup: .namedAfterNvr, combine: false)
+        let reloaded = makeStore()
+        XCTAssertEqual(reloaded.cameras.map(\.host), ["10.0.0.7", "10.0.0.7", "10.0.0.7"])
+        XCTAssertEqual(reloaded.cameras.map(\.name), ["Shop 1", "Shop 2", "Shop 3"])
+        XCTAssertEqual(reloaded.data, store.data)
     }
 
     func testRenamingAGroupRenamesAutomaticNamesOnly() {

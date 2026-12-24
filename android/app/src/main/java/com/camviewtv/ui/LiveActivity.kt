@@ -53,6 +53,7 @@ class LiveActivity : ComponentActivity() {
     private lateinit var emptyState: View
     private lateinit var emptyTitle: TextView
     private lateinit var emptyBody: TextView
+    private lateinit var emptyAddNvr: View
     private lateinit var emptyPrimary: TextView
     private lateinit var emptySecondary: TextView
     private lateinit var menuView: TextView
@@ -109,6 +110,8 @@ class LiveActivity : ComponentActivity() {
         emptyState = findViewById(R.id.empty_state)
         emptyTitle = findViewById(R.id.empty_title)
         emptyBody = findViewById(R.id.empty_body)
+        emptyAddNvr = findViewById(R.id.empty_nvr)
+        emptyAddNvr.setOnClickListener { startActivity(Intent(this, NvrEditActivity::class.java)) }
         emptyPrimary = findViewById(R.id.empty_add)
         emptySecondary = findViewById(R.id.empty_settings)
         menuView = findViewById(R.id.menu_view)
@@ -237,7 +240,7 @@ class LiveActivity : ComponentActivity() {
 
         updateMenuLabels()
         when {
-            cameras.isEmpty() -> findViewById<View>(R.id.empty_add).requestFocus()
+            cameras.isEmpty() -> (if (emptyAddNvr.isVisible) emptyAddNvr else emptyPrimary).requestFocus()
             menuBar.isVisible -> slotBeforeMenu = focusSlot
             else -> focusTile(focusSlot)
         }
@@ -245,7 +248,9 @@ class LiveActivity : ComponentActivity() {
 
     /** Explains an empty live view: no cameras at all, or none in the chosen view. */
     private fun bindEmptyState() {
-        if (repository.cameras().isEmpty()) {
+        val noCameras = repository.cameras().isEmpty()
+        emptyAddNvr.visibility = if (noCameras) View.VISIBLE else View.GONE
+        if (noCameras) {
             emptyTitle.setText(R.string.empty_title)
             emptyBody.setText(R.string.empty_body)
             emptyPrimary.setText(R.string.add_group)

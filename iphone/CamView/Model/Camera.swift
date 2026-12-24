@@ -24,6 +24,9 @@ struct Camera: Identifiable, Equatable, Sendable {
     var groupId: String?
     /// Left out of the live view (still saved, and shown again on request).
     var hiddenFromLive: Bool = false
+    /// Id of the `Nvr` this camera is a channel of, or nil for a camera set up on its own. The
+    /// address and login of an NVR channel are copies of the NVR's, kept up to date by `CameraData`.
+    var nvrId: String?
 
     /// Playable URL with credentials, or nil if this stream is not configured.
     func streamUrl(_ kind: StreamKind) -> String? {
@@ -50,10 +53,11 @@ struct Camera: Identifiable, Equatable, Sendable {
     }
 
     /// A new camera on the next channel of the same device, with the same login, for adding the
-    /// cameras of an NVR one after another. Nil when the stream does not depend on the channel
-    /// (custom URLs) or this is already the last channel.
+    /// cameras of a device one after another. Nil when the stream does not depend on the channel
+    /// (custom URLs), when this is already the last channel, and for the channels of an `Nvr`, which
+    /// are added on the NVR itself.
     func forNextChannel(name: String) -> Camera? {
-        guard usesChannel, channel < Camera.maxChannel else { return nil }
+        guard nvrId == nil, usesChannel, channel < Camera.maxChannel else { return nil }
         var copy = self
         copy.id = UUID().uuidString
         copy.name = name

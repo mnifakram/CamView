@@ -21,6 +21,14 @@
             android:text="@string/cameras_title" />
 
         <TextView
+            android:id="@+id/add_nvr"
+            style="@style/TvButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="12dp"
+            android:text="@string/add_nvr" />
+
+        <TextView
             android:id="@+id/add_group"
             style="@style/TvButton"
             android:layout_width="wrap_content"

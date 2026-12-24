@@ -17,9 +17,10 @@ import com.camviewtv.R
 import com.camviewtv.data.CameraRepository
 import com.camviewtv.model.Camera
 import com.camviewtv.model.CameraGroup
+import com.camviewtv.model.Nvr
 
 /**
- * The saved cameras, grouped: each group heading is followed by its cameras and a row to add one,
+ * The NVRs, then the saved cameras, grouped: each group heading is followed by its cameras and a row to add one,
  * then come the cameras in no group. A tick box on every group and camera shows or hides it in the
  * live view; the rows themselves open their options.
  */
@@ -35,6 +36,7 @@ class CamerasActivity : Activity() {
         repository = CameraRepository.get(this)
         list = findViewById(R.id.list)
         empty = findViewById(R.id.empty)
+        findViewById<View>(R.id.add_nvr).setOnClickListener { editNvr(null) }
         findViewById<View>(R.id.add_group).setOnClickListener { addGroup() }
         if (savedInstanceState == null && intent.getBooleanExtra(EXTRA_ADD_GROUP, false)) addGroup()
     }
@@ -49,9 +51,14 @@ class CamerasActivity : Activity() {
     private fun render(focusKey: String? = null) {
         val groups = repository.groups()
         val cameras = repository.cameras()
+        val nvrs = repository.nvrs()
         list.removeAllViews()
-        empty.visibility = if (groups.isEmpty() && cameras.isEmpty()) View.VISIBLE else View.GONE
+        empty.visibility = if (groups.isEmpty() && cameras.isEmpty() && nvrs.isEmpty()) View.VISIBLE else View.GONE
         val inflater = LayoutInflater.from(this)
+        if (nvrs.isNotEmpty()) {
+            list.addView(heading(inflater, R.string.cameras_nvrs))
+            nvrs.forEach { list.addView(nvrRow(inflater, it)) }
+        }
         for (group in groups) {
             val members = cameras.filter { it.groupId == group.id }
             list.addView(groupRow(inflater, group, members))
@@ -60,9 +67,7 @@ class CamerasActivity : Activity() {
         }
         val ungrouped = cameras.filter { camera -> groups.none { it.id == camera.groupId } }
         if (ungrouped.isNotEmpty()) {
-            val heading = inflater.inflate(R.layout.item_section, list, false) as TextView
-            heading.setText(R.string.cameras_no_group)
-            list.addView(heading)
+            list.addView(heading(inflater, R.string.cameras_no_group))
             ungrouped.forEach { list.addView(cameraRow(inflater, it, groupHidden = false)) }
         }
         val target = focusKey?.let { list.findViewWithTag<View>(it) }
@@ -76,6 +81,28 @@ class CamerasActivity : Activity() {
     /** The first row (not tick box) of the list. */
     private fun LinearLayout.findFirstFocusable(): View? =
         getFocusables(View.FOCUS_DOWN).firstOrNull { it !is CheckBox }
+
+    private fun heading(inflater: LayoutInflater, textRes: Int): View =
+        (inflater.inflate(R.layout.item_section, list, false) as TextView).apply { setText(textRes) }
+
+    /** An NVR: its row opens the form with its address, login and channels. */
+    private fun nvrRow(inflater: LayoutInflater, nvr: Nvr): View {
+        val view = inflater.inflate(R.layout.item_camera, list, false)
+        val row = view.findViewById<View>(R.id.row)
+        row.tag = nvrKey(nvr.id)
+        view.findViewById<TextView>(R.id.name).text = nvr.name
+        val cameras = repository.data().camerasOf(nvr.id)
+        val shown = cameras.count { !it.hiddenFromLive }
+        view.findViewById<TextView>(R.id.detail).text = listOf(
+            getString(nvr.brand.labelRes),
+            nvrAddress(nvr),
+            resources.getQuantityString(R.plurals.group_camera_count, cameras.size, cameras.size),
+            resources.getQuantityString(R.plurals.group_shown_count, shown, shown),
+        ).reduce { text, part -> getString(R.string.row_separator, text, part) }
+        view.findViewById<View>(R.id.toggle).visibility = View.GONE
+        row.setOnClickListener { editNvr(nvr) }
+        return view
+    }
 
     private fun groupRow(inflater: LayoutInflater, group: CameraGroup, members: List<Camera>): View {
         val view = inflater.inflate(R.layout.item_group, list, false)
@@ -141,6 +168,19 @@ class CamerasActivity : Activity() {
 
     // endregion
 
+    // region NVRs
+
+    /** Opens the form of [nvr], or of a new one whose channels go to [group] by default. */
+    private fun editNvr(nvr: Nvr?, group: CameraGroup? = null) {
+        startActivity(
+            Intent(this, NvrEditActivity::class.java)
+                .putExtra(NvrEditActivity.EXTRA_NVR_ID, nvr?.id)
+                .putExtra(NvrEditActivity.EXTRA_GROUP_ID, group?.id),
+        )
+    }
+
+    // endregion
+
     // region Groups
 
     /** Asks for a group name, then goes straight on to its first camera. */
@@ -161,6 +201,7 @@ class CamerasActivity : Activity() {
         val index = groups.indexOfFirst { it.id == group.id }
         val options = buildList {
             add(getString(R.string.group_add_camera) to { addCamera(group) })
+            add(getString(R.string.group_add_nvr) to { editNvr(null, group) })
             add(getString(R.string.group_rename) to {
                 askGroupName(R.string.group_rename_title, initial = group.name) { name ->
                     repository.renameGroup(group.id, name)
@@ -331,6 +372,7 @@ class CamerasActivity : Activity() {
         private const val HIDDEN_GROUP_ALPHA = 0.5f
 
         // Tags of the focusable views, to put the focus back on the same one after the list is rebuilt.
+        private fun nvrKey(id: String) = "nvr:$id"
         private fun groupKey(id: String) = "group:$id"
         private fun groupToggleKey(id: String) = "group-toggle:$id"
         private fun cameraKey(id: String) = "camera:$id"

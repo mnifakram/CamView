@@ -15,6 +15,7 @@ Both apps play RTSP streams from Reolink, Dahua, Hikvision and other cameras or 
 
 - Layouts: 1, 1×2, 1+2, 2+1 (two big, one small), 2×2, 1+5, 1+7, 2×4, 3×3, 2+8, 1+12 and 4×4.
 - More cameras than the layout holds are split into pages.
+- An NVR is added once, with its address, login and channel range; each channel can be switched on or off.
 - Cameras are organized in groups (for example "Administration"), and new cameras are named after their group: Administration 1, Administration 2…
 - A tick box on each group and each camera shows or hides it in the live view.
 - Camera order is saved and can be changed from the remote.
@@ -59,17 +60,16 @@ Alternatively, copy the APK to a USB stick and install it with a file manager th
 ### Adding cameras
 
 Open the menu (Menu key, or Back once) and choose Cameras.
-Choose Add group and name the group, such as Administration; the form for its first camera opens straight away.
+For the cameras of an NVR, choose Add NVR (see [NVRs](#nvrs)).
+For single cameras, choose Add group and name the group, such as Administration; the form for its first camera opens straight away.
 To add more, choose "+ Add camera to Administration" under the group.
 
 - **Reolink:** RTSP is off by default on many models.
   Turn it on first in the Reolink app or web UI, in the network or port settings (RTSP, port 554).
   The app uses `rtsp://<ip>:554/Preview_01_main` and `Preview_01_sub`.
-  For a camera on a Reolink NVR, enter the NVR's address and the camera's channel number.
 - **Dahua:** the app uses `rtsp://<ip>:554/cam/realmonitor?channel=1&subtype=0&unicast=true&proto=Onvif` (main) and `subtype=1` (sub).
   The `unicast=true&proto=Onvif` part selects Dahua's standard RTSP mode, which some Dahua NVRs require.
-  For a camera on a Dahua NVR, enter the NVR's address and the channel number.
-  Dahua locks an account after five wrong passwords, so check the password before saving.
+  Dahua locks an account after five wrong passwords, so check the password with a test before saving, above all on an NVR, where every channel uses it.
 - **Hikvision:** the app uses `/Streaming/Channels/101` (main) and `102` (sub), adjusted for the channel.
 - **Custom:** type the full RTSP URL of the main stream and, if the camera has one, the sub stream.
 
@@ -80,10 +80,29 @@ How that keyboard looks (QWERTY or A to Z) depends on the keyboard app of the TV
 
 A new camera gets the next number of its group: Administration 1, Administration 2, and so on.
 Type another name to replace it.
-For the cameras of an NVR, choose a camera in the list and "Copy to channel 2": the copy keeps the address and login, moves to the next channel and takes the group's next name.
 
 Use "Test main" and "Test sub" to check a stream before saving.
 It is safer to create a separate, view-only user on each camera or NVR for this app.
+
+### NVRs
+
+An NVR has one address, port and login for all of its channels.
+When its IP address or password changes, edit the NVR and every one of its cameras follows.
+
+1. In Cameras, choose Add NVR and pick the brand.
+2. Enter the address, the login and the first and last channel.
+3. Choose Test to check the address and login, and "Next channel" to see which channels have a camera.
+4. Switch off the channels you do not want, choose the group the cameras go to, and save.
+
+Each channel that is on becomes a camera, which can be renamed, moved and grouped like any other.
+Switching a channel off hides its camera from the live view, and keeps its name, group and place.
+A larger channel range adds cameras; a smaller one deletes the cameras left out, after asking.
+Deleting an NVR deletes its cameras.
+
+Cameras saved by an older version are converted the first time the new version starts.
+Cameras with the same brand, address, port and login become one NVR, and keep their names, groups, order and tick boxes.
+If only some cameras had been changed to a new address, two NVRs can result.
+Correct the address of the old one and choose Combine when the app offers it.
 
 ### Remote control
 
@@ -206,7 +225,7 @@ Android only installs an update when its `versionCode` in `android/app/build.gra
 ## iPhone and iPad app
 
 The `iphone` folder holds the same viewer for iPhone and iPad (iOS 16 and newer).
-It has the same layouts, groups, show and hide switches, quality modes, PIN lock, automatic camera names and reconnection rules as the TV app.
+It has the same layouts, NVRs, groups, show and hide switches, quality modes, PIN lock, automatic camera names and reconnection rules as the TV app.
 
 Differences from the TV app:
 

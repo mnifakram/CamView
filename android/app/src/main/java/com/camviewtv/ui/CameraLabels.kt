@@ -8,6 +8,7 @@ import android.text.style.RelativeSizeSpan
 import com.camviewtv.R
 import com.camviewtv.model.Brand
 import com.camviewtv.model.Camera
+import com.camviewtv.model.Nvr
 import com.camviewtv.model.RtspUrl
 import com.camviewtv.model.StreamKind
 
@@ -16,8 +17,7 @@ fun Context.cameraAddressDetail(camera: Camera): String {
     val address = when {
         camera.brand == Brand.CUSTOM || camera.customMainUrl.isNotBlank() ->
             camera.streamUrl(StreamKind.MAIN)?.let { RtspUrl.parse(it).url } ?: camera.customSubUrl
-        camera.port == RtspUrl.DEFAULT_PORT -> camera.host
-        else -> "${camera.host}:${camera.port}"
+        else -> hostAndPort(camera.host, camera.port)
     }
     return if (camera.brand == Brand.CUSTOM) {
         getString(R.string.camera_row_detail, getString(camera.brand.labelRes), address)
@@ -25,6 +25,11 @@ fun Context.cameraAddressDetail(camera: Camera): String {
         getString(R.string.camera_row_channel, getString(camera.brand.labelRes), address, camera.channel)
     }
 }
+
+/** Address of an NVR: "192.168.1.10", with the port when it is not the usual one. */
+fun nvrAddress(nvr: Nvr): String = hostAndPort(nvr.host, nvr.port)
+
+private fun hostAndPort(host: String, port: Int) = if (port == RtspUrl.DEFAULT_PORT) host else "$host:$port"
 
 /**
  * A camera in a pick list: its name, and a smaller, dimmer line with its address, so cameras with

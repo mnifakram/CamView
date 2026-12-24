@@ -24,7 +24,7 @@
     <string name="hint_moving">Moving %1$s: use the arrows, press OK to drop</string>
     <string name="hint_move_within_group">%1$s can only change places with cameras of its group. To change its group, use Cameras › Move to another group.</string>
     <string name="empty_title">No cameras yet</string>
-    <string name="empty_body">Add a group, such as Administration, then your Reolink, Dahua, Hikvision or any RTSP camera to start watching.</string>
+    <string name="empty_body">Add an NVR to get all of its cameras at once, or a group, such as Administration, to add Reolink, Dahua, Hikvision or any RTSP cameras one by one.</string>
     <string name="add_camera">Add camera</string>
     <string name="choose_layout">Choose layout</string>
     <string name="choose_quality">Picture quality</string>
@@ -76,7 +76,7 @@
 
     <!-- Camera list -->
     <string name="cameras_title">Cameras</string>
-    <string name="cameras_empty">Start with a group, such as Administration or Warehouse, then add its cameras. They are named after the group: Administration 1, Administration 2…</string>
+    <string name="cameras_empty">Add an NVR to get all of its channels at once. For single cameras, add a group, such as Administration, then its cameras: they are named Administration 1, Administration 2…</string>
     <string name="camera_row_detail">%1$s · %2$s</string>
     <string name="camera_row_channel">%1$s · %2$s · channel %3$d</string>
     <string name="camera_edit">Edit</string>
@@ -106,6 +106,7 @@
     <string name="group_rename_title">Rename group</string>
     <string name="group_name_hint">Administration</string>
     <string name="group_add_camera">Add camera</string>
+    <string name="group_add_nvr">Add the cameras of an NVR</string>
     <string name="group_rename">Rename</string>
     <string name="group_move_up">Move group up</string>
     <string name="group_move_down">Move group down</string>
@@ -178,10 +179,47 @@
     <string name="error_need_url">Enter at least one stream URL</string>
     <string name="default_camera_name">Camera %1$d</string>
     <string name="preview_hint">Choose a test button to preview the stream here.</string>
-    <string name="brand_help_reolink">Enable RTSP on the camera or NVR first (Network › Advanced › Port settings). For an NVR, enter the NVR address and the camera\'s channel; for a single camera, channel 1.</string>
-    <string name="brand_help_dahua">RTSP is on by default. For an NVR, enter the NVR address and the camera\'s channel; for a single camera, channel 1.</string>
-    <string name="brand_help_hikvision">For an NVR, enter the NVR address and the camera\'s channel; for a single camera, channel 1.</string>
+    <string name="brand_help_reolink">Enable RTSP on the camera or NVR first (Network › Advanced › Port settings). The channel of a single camera is 1. To add the cameras of an NVR, use Add NVR in the camera list.</string>
+    <string name="brand_help_dahua">RTSP is on by default. The channel of a single camera is 1. To add the cameras of an NVR, use Add NVR in the camera list.</string>
+    <string name="brand_help_hikvision">The channel of a single camera is 1. To add the cameras of an NVR, use Add NVR in the camera list.</string>
     <string name="brand_help_custom">Enter the stream URLs from your camera\'s manual. Credentials typed in the URL are moved to the fields below.</string>
+
+    <!-- NVRs -->
+    <string name="cameras_nvrs">NVRs</string>
+    <string name="add_nvr">Add NVR</string>
+    <string name="nvr_title_existing">Edit NVR</string>
+    <string name="nvr_help_reolink">Enable RTSP on the NVR first (Network › Advanced › Port settings).</string>
+    <string name="nvr_help_dahua">RTSP is on by default.</string>
+    <string name="field_first_channel">First channel</string>
+    <string name="field_last_channel">Last channel</string>
+    <string name="error_last_channel">Must not be below the first channel</string>
+    <string name="error_no_channels">Switch at least one channel on</string>
+    <string name="nvr_group">New channels go to</string>
+    <string name="nvr_group_choice">%1$s  ▾</string>
+    <string name="nvr_group_named_after">New group: %1$s</string>
+    <string name="nvr_channels">Channels</string>
+    <string name="nvr_channels_help">Switch on the channels to watch. A channel you switch off keeps its name, group and place.</string>
+    <string name="nvr_all_on">All on</string>
+    <string name="nvr_all_off">All off</string>
+    <string name="nvr_channel">Channel %1$d</string>
+    <string name="nvr_channel_camera">Channel %1$d · %2$s</string>
+    <string name="nvr_test">Test</string>
+    <string name="nvr_test_next">Next channel</string>
+    <string name="nvr_preview_hint">Choose Test to check the address and login.</string>
+    <string name="nvr_preview_channel">Showing channel %1$d</string>
+    <string name="nvr_combine">Other cameras already use the address %1$s. Combine them into this NVR? They keep their names and groups, and use the login entered here.</string>
+    <string name="nvr_combine_yes">Combine</string>
+    <string name="nvr_combine_no">Keep separate</string>
+    <string name="field_nvr">Channel of</string>
+    <string name="nvr_channel_help">Its address and login are set on the NVR, for all channels at once.</string>
+    <plurals name="nvr_remove_channels">
+        <item quantity="one">The new range leaves out %1$d camera, which will be deleted: %2$s.</item>
+        <item quantity="other">The new range leaves out %1$d cameras, which will be deleted: %2$s.</item>
+    </plurals>
+    <plurals name="nvr_delete_confirm">
+        <item quantity="one">Delete %2$s and its %1$d camera?</item>
+        <item quantity="other">Delete %2$s and its %1$d cameras?</item>
+    </plurals>
 
     <!-- Settings -->
     <string name="settings_title">Settings</string>
@@ -206,8 +244,8 @@
     <string name="off">Off</string>
 
     <plurals name="lost_passwords">
-        <item quantity="one">%1$d camera password could not be restored. Please enter it again.</item>
-        <item quantity="other">%1$d camera passwords could not be restored. Please enter them again.</item>
+        <item quantity="one">%1$d saved password could not be restored. Please enter it again.</item>
+        <item quantity="other">%1$d saved passwords could not be restored. Please enter them again.</item>
     </plurals>
     <plurals name="pin_wrong_attempts_left">
         <item quantity="one">Wrong PIN. %1$d more wrong try before you have to wait.</item>
